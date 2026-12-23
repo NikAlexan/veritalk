@@ -70,3 +70,4 @@ Pre-defense 1 stage: analysis and design. The repository contains documents, dia
 - [Architecture description](docs/07-architecture.md) and [diagrams](diagrams/)
 - [Clickable prototype](prototype/): open `prototype/index.html` in a browser
 - [Project management and risks](docs/09-risks-and-management.md)
+- [Supervisor feedback](docs/10-supervisor-feedback.md)

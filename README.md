@@ -2,31 +2,33 @@
 
 **Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence**
 
-VeriTalk is a mobile application with a server-side artificial intelligence component that assesses the fraud risk of a phone conversation on the basis of its content and explains the assessment to the user.
+VeriTalk is a mobile application with a server-side artificial intelligence component that finds signs of suicide risk in the text of a conversation, shows the evidence and guides the user to crisis help.
+
+VeriTalk does not make a diagnosis and does not replace a specialist. If someone's life is in danger, call 112 or 103 (Kazakhstan).
 
 ## Problem Statement
 
-Telephone fraud based on social engineering causes substantial financial losses in Kazakhstan. Existing countermeasures operate predominantly on call metadata, such as caller number reputation and operator-side blocking, and do not analyse what is said during the call. Content-based detection approaches reported in the literature have not been adapted to the Russian–Kazakh bilingual setting or made available to end users in an explainable form.
+The WHO estimates Kazakhstan's suicide rate for 2023 at 18.2 per 100,000 people, against 10.3 worldwide. Many people express suicidal intent before they die, but relatives and friends often find the signs hard to interpret. Adults who are worried about someone have no accessible tool that examines a conversation in Russian or Kazakh, shows which phrases may indicate risk and directs them to help. Sources are given in the [proposal](docs/01-proposal.md).
 
 ## Target Users
 
-- Mobile phone users in Kazakhstan who receive calls in Russian or Kazakh, particularly groups at elevated risk of social engineering.
-- Family members who assist vulnerable users in assessing suspicious calls.
+- Primary: adults in Kazakhstan who are worried about a relative or friend.
+- Secondary: relatives with whom the user chooses to share a report.
 
 ## Expected Outcomes
 
-- A functional prototype comprising a mobile application and a server supporting recording-based and near real-time analysis.
-- An annotated corpus of Russian and Kazakh phone conversations and a documented taxonomy of fraud indicators.
-- A trained risk assessment model evaluated against a rule-based baseline.
-- An evaluation report covering classification quality, latency and usability.
+- A working prototype: a mobile application and a server that analyse the text of a dialogue.
+- An annotated corpus of at least 300 dialogues, at least 100 of them in Kazakh or mixed Kazakh-Russian, and a taxonomy of risk indicators.
+- A trained risk model compared with a keyword baseline.
+- An evaluation report covering classification quality for each language, report quality and usability.
 
 ## Team
 
 | Member | Area | Responsibilities |
 | --- | --- | --- |
-| Nikita Vasilenko | Backend | Speech recognition pipeline, server API, streaming analysis mode |
-| Danial Seit | Frontend | Mobile client, UX design and prototyping, usability testing; project management |
-| Abilkaiyr Ozbekbay | Machine learning | Dataset collection and annotation, risk model development and evaluation |
+| Nikita Vasilenko | Backend | Server API, database, integration of the risk model, deployment |
+| Danial Seit | Frontend, project management | Mobile client, UX design and prototyping, user interviews and usability testing; project management |
+| Abilkaiyr Ozbekbay | Machine learning | Dataset collection and annotation, keyword baseline, risk model development and evaluation |
 
 **Supervisor:** Azamat Serek, PhD, Associate Professor, School of Software Engineering, Astana IT University.
 
@@ -34,9 +36,9 @@ Group SE-2410, Astana IT University.
 
 ## Scope
 
-**Included:** analysis of uploaded call recordings; near real-time analysis of calls on speakerphone; Russian and Kazakh, including code-switched conversations; fraud and social engineering risk with indicator-level explanations; no retention of call audio.
+**Included:** dialogue text that the user pastes, types or shares from another application; Russian, Kazakh and mixed text; nine risk indicators and three protective factors; four risk levels (none, low, moderate, high) with supporting phrases; a safe-response screen and crisis contacts; sharing a report with a relative. The full text of the dialogue is not stored.
 
-**Excluded:** direct capture of call audio from the telephony stack, automatic call blocking, synthetic voice detection, integration with banking or operator systems.
+**Excluded:** call audio, diagnosis, automatic contact with anyone, monitoring of another person, other types of risk.
 
 The full proposal is available in [docs/01-proposal.md](docs/01-proposal.md).
 
@@ -44,29 +46,32 @@ The full proposal is available in [docs/01-proposal.md](docs/01-proposal.md).
 
 | Layer | Technology |
 | --- | --- |
-| Mobile client | Native Android: Kotlin 2.4, Jetpack Compose |
-| Transport | HTTPS (recording upload), WebSocket (streaming) |
+| Mobile client | React Native with TypeScript, Expo |
+| Transport | HTTPS |
 | Server API | Python 3.14, FastAPI |
-| Speech recognition | Whisper via faster-whisper (CTranslate2), with voice-activity detection; wav2vec 2.0 as evaluated fallback |
-| Risk model | Fine-tuned XLM-RoBERTa indicator tagger + scoring, served with ONNX Runtime; keyword baseline |
+| Risk model | Fine-tuned XLM-RoBERTa that finds indicators, rules that set the level, served with ONNX Runtime; keyword baseline |
 | ML tooling | PyTorch, Hugging Face Transformers, MLflow (experiments), DVC (data versioning) |
 | Data augmentation | Self-hosted open-weight LLM (offline only) |
-| Storage | PostgreSQL 18; audio kept only in temporary files and deleted after analysis |
+| Storage | PostgreSQL 18; reports only |
 | Deployment | Kubernetes (k3s) with GitHub Actions CI/CD; Docker Compose for local development |
-
-The rationale for each choice is given in [docs/05-technology-comparison.md](docs/05-technology-comparison.md).
 
 ## Current Status
 
-Pre-defense 1 stage: analysis and design. The repository contains documents, diagrams and a clickable prototype; application code starts after pre-defense 1. Milestones, owners and risks are listed in [docs/09-risks-and-management.md](docs/09-risks-and-management.md).
+The scope changed after pre-defense 1: the project now covers suicide risk in dialogue text only. The proposal and this README describe the new scope. The other documents, the diagrams and the prototype still describe the earlier scope and are being updated one by one. Application code has not been started.
 
 ## Project Links
 
 - YouTrack project: <https://veritalk.youtrack.cloud/issues/VRT>
 - [Project proposal](docs/01-proposal.md)
+
+Being updated to the new scope:
+
+- [Evidence of relevance](docs/02-relevance-evidence.md)
 - [Literature review](docs/03-literature-review.md)
 - [Existing system comparison](docs/04-existing-systems.md)
 - [Technology comparison](docs/05-technology-comparison.md)
+- [Requirements specification](docs/06-requirements.md)
 - [Architecture description](docs/07-architecture.md) and [diagrams](diagrams/)
-- [Clickable prototype](prototype/): open `prototype/index.html` in a browser
+- [Verification and evaluation plan](docs/08-verification-plan.md)
 - [Project management and risks](docs/09-risks-and-management.md)
+- [Clickable prototype](prototype/): open `prototype/index.html` in a browser

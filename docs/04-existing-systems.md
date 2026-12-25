@@ -1,120 +1,130 @@
 # Existing System Comparison
 
-**Project:** VeriTalk — Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence
-**Task:** VRT-5 Existing system comparison
-**Accessed:** Oct. 19, 2026 (availability re-checked Oct. 21, 2026)
+**Project:** VeriTalk. Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence
+**Task:** VRT-36 Existing system comparison: crisis and mental-health apps (replaces VRT-5)
+**Accessed:** Dec. 26, 2026
+**Status:** Draft. The previous version compared anti-fraud systems and is kept under the tag [`prob-period-1`](https://github.com/NikAlexan/veritalk/blob/prob-period-1/docs/04-existing-systems.md).
 
 ## I. Purpose and Method
 
-This document compares existing solutions that protect users from telephone fraud and identifies the gap that VeriTalk addresses. Candidates were selected using three rules: (a) the system targets phone-call fraud or closely related social-engineering scams, (b) it is publicly documented, and (c) it is relevant to Kazakhstan, either directly or as the closest available technical analogue. Evidence comes from vendor documentation, press releases and news reports; no system was trialled hands-on, and several sources are vendor claims rather than independent evaluations (see Section V).
+This document compares existing tools that help when a person may be at risk of suicide, and identifies what they leave open for an adult in Kazakhstan who is worried about a relative or friend.
 
-Five systems were selected:
+A tool was selected if it (a) looks for signs of suicide risk in text or gives help in a crisis, (b) is in use now, and (c) is publicly documented. The five tools represent different approaches:
 
-1. **Google Scam Detection** (Phone by Google, Pixel).
-2. **Truecaller** (AI Call Scanner and Assistant).
-3. **MTS "Safe Call" and SberMobile "Aura"** (Russian operator-side AI warnings).
-4. **Kazakhtelecom / Kcell anti-fraud** (Kazakhstan network-level protection).
-5. **Norton Genie Scam Protection** (user-initiated AI scam analysis).
+1. **Bark**: automatic monitoring of a child's messages for parents.
+2. **Wysa**: a chatbot that recognises a crisis in the user's own messages.
+3. **Crisis Text Line**: a crisis service where a model orders the queue for human counsellors.
+4. **Stay Alive**: a suicide prevention app without text analysis, with a section for people worried about someone.
+5. **Contact centre 111**: the state line in Kazakhstan, a service and not an app.
 
-Academic LLM-based detectors [15], [16] are discussed separately as the research baseline, since they are not end-user products.
+Evidence comes from the providers' own pages, app stores and press reports. The team did not test the tools, and performance figures from providers are not independent evaluations.
 
-## II. System Descriptions
+## II. Descriptions
 
-### A. Google Scam Detection
+### A. Bark
 
-Scam Detection in the Phone by Google app listens for conversation patterns commonly associated with scams, then alerts the user with an audio and haptic cue and a visual "Likely scam" warning with an option to end the call [2]. Processing is on-device: Gemini Nano on Pixel 9 and newer, smaller on-device models on Pixel 6–8a [1]. Google states that no audio or transcript is stored or sent off the device [2]. The feature is off by default and applies only to calls from unknown numbers [1]. At launch it supported English in the U.S. [2]; the India rollout in November 2025 is limited to Pixel 9+ and English [3]. As of February 2026, Scam Detection for calls is available in 12 countries (the US, UK, Australia, Canada, France, Germany, India, Ireland, Italy, Japan, Mexico and Spain); Kazakhstan and Russia are not among them, and Google does not list the supported call languages [18].
+Bark scans a child's texts, e-mail and more than 30 apps and alerts the parent about possible problems, including suicidal ideation [1]. An alert contains a snippet of the conversation and advice on what to do [2]. The analysis covers English, Spanish and Afrikaans, and the service is offered in the U.S., Australia and South Africa [3]. The provider says that it deletes data within 15 days of analysis [4]. A subscription costs $14 a month or $99 a year [1].
 
-### B. Truecaller
+### B. Wysa
 
-Truecaller's core product is caller identification and spam labelling. Its AI Call Scanner distinguishes human voices from AI-synthesised voices; it is part of the Premium plan and was launched for Android in the U.S. [4]. The company stated that the model works only with English audio [5]. Truecaller Assistant answers calls on the user's behalf and shows a live transcript of the caller; in India it supports English, Hindi and Hinglish [6]. Neither feature assesses the semantic content of a call for fraud indicators.
+Wysa is a chatbot for the user's own mental health. Classifiers look for signs such as self-harm in the messages, and the bot can ask follow-up questions and point to helplines [5]. In the provider's study of 19,950 users, 5.2% had a crisis episode within a year, and the AI detected 82% of these episodes, which the users then confirmed [6]. The app is in English, with some services in Spanish, French, German, Brazilian Portuguese and Indian languages [5]. No name or account is needed, but messages are stored without personal identifiers, by default for up to 10 years after the last use; the user can delete them [5]. The basic version is free, and there are paid plans [7].
 
-### C. MTS "Safe Call" and SberMobile "Aura" (Russia)
+### C. Crisis Text Line
 
-MTS "Safe Call" uses AI to analyse the conversation for signs of fraud and plays a voice warning audible only to the subscriber; MTS states that most fraudsters are identified within the first minute, and the service is enabled through the "Zashchitnik" service in the My MTS app [7]. SberMobile's "Aura" analyses the voice stream for a behavioural model of fraud and plays a warning the caller cannot hear; the pilot reported 80% accuracy with under 1% false positives, ran in 12 regions, and was not offered to other operators [8], [9]. Operator statements about methods are inconsistent: another Russian operator states that its neural network analyses the sound wave rather than the conversation content [17].
+People in crisis write to a volunteer counsellor. Automated processes order the queue by urgency [8]. The organisation reported in a blog post that its model found 86% of people at severe imminent risk in their first conversations [9]. The service is free, works in English and Spanish, and serves the U.S. and Puerto Rico [10]. Identifiable data is kept for up to seven years, and a person can ask for deletion [8]. In rare cases the service contacts emergency services [8].
 
-### D. Kazakhtelecom / Kcell anti-fraud (Kazakhstan)
+### D. Stay Alive
 
-Kazakhtelecom reports software that detects fraudulent calls by signatures, intercepting about 6% of such calls, and says it is developing AI models to scale this work in coordination with the Prosecutor General's Office and the National Bank's anti-fraud centre [10]. Kcell has redirected suspicious calls to the Kazakhtelecom anti-fraud call centre, where agents keep the fraudster on the line [11]. National anti-fraud systems are described as analysing behavioural anomalies and technical connection parameters, with more than 77 million calls blocked [12]. All of this operates in the network, with no user-facing explanation.
+Stay Alive offers a safety plan, reasons for living, grounding techniques and a list of helplines. A separate part for people worried about someone covers warning signs, steps to help and things to avoid [11]. Its page describes no text analysis [11]. The app is available in 22 languages, including Russian but not Kazakh [12]. It is free, works largely offline and keeps data on the device, encrypted [11].
 
-### E. Norton Genie Scam Protection
+### E. Contact Centre 111
 
-Norton's Safe SMS analyses the meaning of words in text messages, while Safe Call blocks or labels incoming calls (a number-reputation function) [13]. Genie's deepfake detection currently covers English-language YouTube video links [14]. It shows that user-initiated AI scam analysis exists, but it is not applied to call content.
+The line on family issues and the rights of women and children works around the clock [13]. Calls from mobile phones are free [13]. In a check by journalists in February 2026, an operator answered after an automated menu, and a psychologist called back an hour later with step-by-step advice for a parent worried about a son [14]. It is listed among the confirmed crisis contacts in [11-safety.md](11-safety.md).
 
-### F. Research baseline
+### F. Research
 
-Shen et al. show that LLMs can detect scam intent from call transcripts, including in real time, but report imbalanced data, modest recall, hallucination [15] and a trade-off between timeliness and recall [16]. Neither study addresses Russian or Kazakh.
+Researchers at MIT and their colleagues published a model in 2026 that estimates suicide risk in conversations with crisis counsellors [15]. It was built on about 16,000 Crisis Text Line conversations with 49 risk factors, and it shows which words led to the estimate [15]. It is not in clinical use. The authors note that word lists ignore context and that a person must stay in the loop [15]. It is the closest work to VeriTalk in its approach, but it is not a product for users.
 
 ## III. Comparison Matrix
 
-Legend: ✔ supported, ◐ partial, ✘ not supported, ? not found in sources, n/a not applicable.
+"Not stated" means that the sources read do not mention the point. It does not mean that the feature is absent.
 
-**TABLE I. Comparison of existing systems and VeriTalk**
+**TABLE I. Comparison of Existing Tools and VeriTalk**
 
-| # | Criterion | Google Scam Detection [1]–[3], [18] | Truecaller [4]–[6] | MTS / Sber Aura [7]–[9] | Kazakhtelecom / Kcell [10]–[12] | Norton Genie [13], [14] | VeriTalk (planned) |
-|---|---|---|---|---|---|---|---|
-| C1 | Analyses conversation content | ✔ | ✘ (number reputation, AI-voice detection) | ✔ (claimed) | ✘ (signatures, metadata) | ◐ (SMS text only) | ✔ |
-| C2 | Operating mode | Real time | During call (scanner), call screening | Real time | Before connection, in network | User-initiated | Real time + uploaded recording |
-| C3 | Platform / access | Pixel only (6+ beta, 9+ Gemini Nano) | Android/iOS app, Premium for scanner | Subscribers of MTS / SberMobile only | Operator side, no app | Norton 360 mobile app | Mobile app (any device) |
-| C4 | Russian support | ✘ | ? | ✔ | n/a | ? | ✔ |
-| C5 | Kazakh and code-switching | ✘ | ? | ✘ | n/a | ? | ✔ |
-| C6 | Explainability (indicators + evidence) | ◐ (warning label, no breakdown documented) | ✘ | ✘ (voice warning) | ✘ | ◐ (general guidance) | ✔ |
-| C7 | Privacy / data handling | ✔ on-device, nothing stored | ◐ scanner analyses recorded call audio | ◐ processed by operator | n/a | ? | ✔ audio deleted after analysis |
-| C8 | Cost model | Phone app feature, no separate fee stated | Premium subscription | Operator service | No user action | Subscription | Not yet defined |
-| C9 | Main limitation | Pixel only; not offered in Kazakhstan | Does not assess what is said | Operator lock-in, closed model, no Kazakh | Cannot see call content | Call protection is number-based | Small data, prototype stage |
+| # | Criterion | Bark | Wysa | Crisis Text Line | Stay Alive | Contact centre 111 | VeriTalk (planned) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| C1 | Main user | Parent of a child [1] | The person themselves [5] | The person in crisis [10] | The person themselves or someone worried about them [11] | Families, women, children; parents can ask about a child [13], [14] | Adult worried about a relative or friend |
+| C2 | Finds signs of suicide risk in text | Yes, automatically [1] | Yes, in the user's chat with the bot [5] | Yes, to order the queue [8], [9] | No, not described [11] | No, a person listens [14] | Yes |
+| C3 | How the text gets in | Constant monitoring of the child's accounts and device [1] | The user writes to the bot [5] | The user writes to a counsellor [8] | No text input for analysis [11] | Phone call [14] | The user submits the text of one dialogue |
+| C4 | Explains the result | Partly: snippet and advice [2] | Not stated [5] | Not stated: the page mentions only the order of the queue [8] | Does not apply: no analysis | Does not apply: advice from a person [14] | Indicators with supporting phrases |
+| C5 | Languages | English, Spanish, Afrikaans [3] | English; some services in other languages; Russian and Kazakh not listed [5] | English, Spanish [10] | 22, with Russian, without Kazakh [12] | Not stated [13], [14] | Russian, Kazakh, mixed |
+| C6 | Safety handling | Alert with advice to the parent [2] | Follow-up questions, helplines, safety plan [5] | Trained volunteer; emergency services in rare cases [8] | Helplines, safety plan, steps to help [11] | Psychologist [14] | Help screen before the report at the high level; confirmed contacts |
+| C7 | Privacy | Full access to the child's messages; deleted within 15 days [1], [4] | No name needed; default storage up to 10 years; can be deleted [5] | Conversations stored; identifiable data up to 7 years; can be deleted [8] | On the device, encrypted [11] | Asked for a name and city in the check [14] | Dialogue not stored; report only with consent |
+| C8 | Platform and access in Kazakhstan | iOS, Android; not offered in Kazakhstan [1], [3] | iOS, Android [7], [16]; helplines for Kazakhstan not stated [5] | SMS, WhatsApp, web chat [8]; U.S. only [10] | iOS, Android, web; helplines for Kazakhstan not stated [11] | Phone, whole country [13] | Android |
+| C9 | Cost | $14 a month or $99 a year [1] | Free, with paid plans [7] | Free [10] | Free [11] | Free [13] | Free (student project) |
+
+The VeriTalk column describes the plan from the [proposal](01-proposal.md) and the [requirements](06-requirements.md), not finished functions.
 
 ## IV. Gap Analysis
 
-1. **Language gap.** No reviewed system documents support for Kazakh or Kazakh–Russian code-switching. Russian content analysis exists only inside closed operator services [7]–[9].
-2. **Access gap.** Content-based analysis is tied to a specific phone (Pixel) or operator (MTS, SberMobile). A Kazakhstani user on an arbitrary Android or iOS phone and operator has no equivalent.
-3. **Explainability gap.** None of the reviewed systems documents showing which fraud indicators were detected and which parts of the conversation support them. Users receive a label or a voice warning only. This directly relates to working assumption 2 of the proposal.
-4. **Interaction gap.** Existing systems work inside the call. Assessing an already recorded call, which helps users and relatives review suspicious conversations, is not offered.
-5. **Complementarity with local anti-fraud.** Kazakhstan's network-level protection [10]–[12] blocks known patterns before the call reaches the user and does not see content. VeriTalk addresses what gets through, so the two are complementary rather than competing.
+1. **Language (C5).** None of the four digital tools lists Kazakh, and none of the three that analyse text lists Russian. Mixed Kazakh-Russian speech is not mentioned anywhere.
+2. **User (C1, C2).** Among the tools reviewed, only Bark analyses another person's words for someone who is worried, and it is made for parents of children. Stay Alive addresses people worried about an adult, but it does not analyse text: the user must recognise the signs alone.
+3. **Consent and scope (C3, C7).** Bark reads everything all the time. The other two analysers see only messages sent to them. None lets a person check one conversation that has already taken place.
+4. **Explanation (C4).** Bark shows a snippet. No reviewed tool documents a list of named indicators, each with its phrase. The research model [15] shows that this is possible, but for English and without an application.
+5. **Local help (C6, C8).** Contact centre 111 gives real help in Kazakhstan. VeriTalk does not replace it: it helps the user notice the signs and leads to the line.
 
-Fewer than three systems perform content-based call analysis (Google, MTS/Sber), but five relevant systems were reviewed, so the comparison requirement is met.
+**Conclusion.** Each part of VeriTalk exists somewhere: detection in text (Bark, Wysa, Crisis Text Line), advice for a worried person (Stay Alive), the words behind the result (Bark, [15]). The reviewed tools do not combine them for one dialogue in Russian, Kazakh or mixed language that an adult submits by choice.
 
-**Conclusion.** VeriTalk is justified by the combination of (i) Russian and Kazakh support including code-switching, (ii) operator- and device-independent access, (iii) evidence-based explanations, and (iv) both live and recording-based analysis. Individually, some of these exist elsewhere; their combination for the Kazakhstani setting does not appear in the reviewed sources.
+## V. What VeriTalk Takes from This Comparison
 
-## V. Limitations of This Comparison
+| Observation | Consequence |
+| --- | --- |
+| Crisis tools put help next to the result [2], [5], [11] | The help screen opens first at the high level (FR-31, FR-32) |
+| Stay Alive gives contacts without an account and mostly offline [11] | Crisis contacts work without sign-in and offline (FR-33) |
+| Long storage of conversations is common [5], [8] | The dialogue is not stored (NFR-7) |
+| Bark monitors constantly [1] | No monitoring (SR-11) |
+| Word lists miss context [15] | The keyword list is only the baseline (O2), and the model must beat it (O3) |
 
-- Most evidence is press releases and news from 2024–2026; independent performance evaluations were not found. The 80% accuracy of Aura [8] is a 2021 pilot figure.
-- "?" entries mean the information was not found, not that the feature is absent. Truecaller and Norton availability and language support in Kazakhstan should be verified.
-- Google's language support may have expanded since the cited sources; re-check before submission.
-- MTS pricing and Samsung's equivalent features were not examined.
+## VI. Limitations
+
+1. The facts come mostly from the providers. The figures of 82% [6] and 86% [9] are their own, measured in different ways, and cannot be compared with each other or with VeriTalk.
+2. The team did not test the tools. Whether Wysa and Stay Alive can be installed from Kazakhstan and which helplines they show there must be checked on a phone.
+3. The sources do not name the languages of contact centre 111. A call can settle this.
+4. The national line 150 for children and young people was not included, because the target user of VeriTalk is an adult worried about an adult.
+5. The five tools are examples of different approaches, not a full market review. "No reviewed tool" does not mean "no tool".
 
 ## References
 
-[1] "New AI-powered scam detection features to help protect you on Android," *Google Blog*. Accessed: Oct. 19, 2026. [Online]. Available: <https://blog.google/security/new-ai-powered-scam-detection-features/>
+All web pages were accessed on Dec. 26, 2026.
 
-[2] "Live Scam Detection in calls rolling out to Pixel 6-9 Phone app," *9to5Google*, Nov. 13, 2024. Accessed: Oct. 19, 2026. [Online]. Available: <https://9to5google.com/2024/11/13/pixel-phone-scam-detection/>
+[1] Bark Technologies, "The #1 app for parental monitoring." [Online]. Available: <https://www.bark.us/learn/app/?nav_items=alt>
 
-[3] N. Lacsina, "Google ramps up AI scam protection in India," *Gulf News*, Nov. 2025. Accessed: Oct. 19, 2026. [Online]. Available: <https://gulfnews.com/technology/media/google-ramps-up-ai-scam-protection-in-india-1.500355149>
+[2] Bark Technologies, "Reviewing alerts," _Bark Support_. [Online]. Available: <https://support.bark.us/en/articles/13460975-reviewing-alerts>
 
-[4] "TrueCaller launches AI Call Scanner," *Speech Technology Magazine*. Accessed: Oct. 19, 2026. [Online]. Available: <https://www.speechtechmag.com/Articles/News/Speech-Technology-News/TrueCaller-Launches-AI-Call-Scanner-164270.aspx>
+[3] Bark Technologies, "Is Bark available outside of the U.S.?" _Bark Support_. [Online]. Available: <https://support.bark.us/hc/en-us/articles/360049965072>
 
-[5] "Video interview: Truecaller AI Voice Scanner," *MediaNama*, Jun. 2024. Accessed: Oct. 19, 2026. [Online]. Available: <https://www.medianama.com/2024/06/223-video-interview-truecaller-ai-voice-scanner/>
+[4] Bark Technologies, "Security and privacy," _Bark Support_. [Online]. Available: <https://support.bark.us/en/articles/13461014-security-and-privacy>
 
-[6] "Truecaller Assistant launches in India for Android users," *GSMArena*. Accessed: Oct. 19, 2026. [Online]. Available: <https://m.gsmarena.com/truecaller_assistant_india_launch_price_details-news-59245.php>
+[5] Wysa, "Privacy policy." [Online]. Available: <https://legal.wysa.io/privacy-policy>
 
-[7] "МТС начала предупреждать о телефонном мошенничестве во время разговора" [MTS starts warning about phone fraud during a conversation], *Mobile-review.com*. Accessed: Oct. 19, 2026. [Online]. Available: <https://mobile-review.com/all/?p=159342> (in Russian)
+[6] Wysa, "The role of AI in mental health crises." [Online]. Available: <https://www.wysa.com/role-of-ai-in-sos>
 
-[8] "«Сбер» разработал нейросеть, распознающую звонки от мошенников. Точность — 80%" [Sber developed a neural network that recognises scam calls. Accuracy: 80%], *Rozetked*. Accessed: Oct. 19, 2026. [Online]. Available: <https://rozetked.me/news/19428-cber-razrabotal-neyroset-raspoznayuschuyu-zvonki-ot-moshennikov-tochnost-80> (in Russian)
+[7] "Wysa: Mental Health Support," _App Store_. [Online]. Available: <https://apps.apple.com/md/app/id1166585565?l=en-gb>
 
-[9] "ИИ защитит клиентов Сбербанка от мошенничества" [AI will protect Sberbank clients from fraud], *SecurityLab*. Accessed: Oct. 19, 2026. [Online]. Available: <https://www.securitylab.ru/news/525126.php> (in Russian)
+[8] Crisis Text Line, "Privacy policy." [Online]. Available: <https://www.crisistextline.org/privacy>
 
-[10] B. Musin, ""Казахтелеком" сообщил о мерах против телефонных мошенников" [Kazakhtelecom reported measures against phone fraudsters], *BES.media*. Accessed: Oct. 19, 2026. [Online]. Available: <https://bes.media/news/kazahtelekom-soobshil-o-merah-protiv-telefonnih-moshennikov/> (in Russian)
+[9] Crisis Text Line, "Detecting crisis: An AI solution." [Online]. Available: <https://www.crisistextline.org/product/detecting-crisis-an-ai-solution/>
 
-[11] "Kcell перенаправил в антифрод-кол-центр более 30 тысяч подозрительных звонков" [Kcell redirected over 30,000 suspicious calls to the anti-fraud call centre], *Informburo.kz*, 2026. Accessed: Oct. 19, 2026. [Online]. Available: <https://informburo.kz/novosti/kcell-perenapravil-v-antifrod-kol-centr-bolee-30-tysiac-podozritelnyx-zvonkov> (in Russian)
+[10] D. Trujillo, "Response from Crisis Text Line to 'Commentary on "Protecting user privacy and rights in academic data-sharing partnerships,"'" _Journal of Medical Internet Research_, 2025, art. e64015. [Online]. Available: <https://jmir.org/2025/1/e64015>
 
-[12] "Казахстанцам рассказали, как перехватывают звонки от мошенников" [Kazakhstanis told how scam calls are intercepted], *Digital Business*, Jan. 26, 2026. Accessed: Oct. 19, 2026. [Online]. Available: <https://digitalbusiness.kz/2026-01-26/kazahstantsam-rasskazali-kak-perehvativayut-zvonki-ot-moshennikov/amp/> (in Russian)
+[11] Grassroots Suicide Prevention, "About the Stay Alive app." [Online]. Available: <https://prevent-suicide.org.uk/?p=21280>
 
-[13] "Norton's AI-powered features defend against scams and social engineering threats," *Help Net Security*. Accessed: Oct. 19, 2026. [Online]. Available: <https://www.helpnetsecurity.com/?p=323793>
+[12] "Stay Alive," _App Store_. [Online]. Available: <https://apps.apple.com/app/id915458967>
 
-[14] "Norton adds audio and visual deepfake protection on mobile," *Gen Newsroom*, Jul. 31, 2025. Accessed: Oct. 19, 2026. [Online]. Available: <https://newsroom.gendigital.com/2025-07-31-Norton-Adds-Audio-and-Visual-Deepfake-Protection-on-Mobile>
+[13] State Corporation "Government for Citizens," "Контакт-центр 111" [Contact centre 111]. [Online]. Available: <https://gov4c.kz/ru/about/kontakt-tsentr-111/> (in Russian)
 
-[15] Z. Shen, K. Wang, Y. Zhang, G. Ngai, and E. Y. Fu, "Combating phone scams with LLM-based detection: Where do we stand?" 2024, *arXiv:2409.11643*.
+[14] R. Valiullin, "Как работают государственные горячие линии психологической помощи в Казахстане" [How state psychological helplines work in Kazakhstan], _Youth.kz_, Feb. 27, 2026. [Online]. Available: <https://youth.kz/article/kak-rabotayut-gosudarstvennye-goryachie-linii-psihologicheskoj-pomoshi-v-kazahstane-lynJZlHNaAGhD3mtgeJd> (in Russian)
 
-[16] Z. Shen, S. Yan, Y. Zhang, X. Luo, G. Ngai, and E. Y. Fu, "'It warned me just at the right moment': Exploring LLM-based real-time detection of phone scams," 2025, *arXiv:2502.03964*.
+[15] "Estimating suicide risk from text," _MIT News_, 2026. [Online]. Available: <https://news.mit.edu/2026/estimating-suicide-risk-from-text-0924>
 
-[17] "Мошенники не перезвонят: как операторы ломают их схемы" [Scammers will not call back: how operators break their schemes], *Habr / Kommersant*. Accessed: Oct. 19, 2026. [Online]. Available: <https://habr.com/ru/articles/841320> (in Russian)
-
-[18] "Staying one step ahead: Strengthening Android's lead in scam protection," *Google Blog*, Feb. 25, 2026. Accessed: Oct. 21, 2026. [Online]. Available: <https://blog.google/security/staying-one-step-ahead-strengthening-androids-lead-in-scam-protection/>
+[16] Wysa Ltd, "Everyday Mental Health by Wysa," _UK Digital Marketplace_. [Online]. Available: <https://www.applytosupply.digitalmarketplace.service.gov.uk/g-cloud-14/services/987715074233145>

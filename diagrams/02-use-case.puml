@@ -1,49 +1,55 @@
 @startuml
-' VRT-8: Use case diagram (UML)
+' VRT-27: Use case diagram (UML), text-only suicide-risk scope
 ' User-goal level only. Authentication is a precondition (subfunction), not shown as a use case.
 left to right direction
 skinparam packageStyle rectangle
 skinparam actorStyle awesome
 
-title [Use Case] VeriTalk — user goals
+title [Use Case] VeriTalk: user goals
 
-actor "Phone user" as User
-actor "Family member" as Family
-actor "Phone dialer" as Dialer <<system>>
+actor "User" as User
+actor "Relative" as Relative
+actor "Messaging or\nnotes app" as SourceApp <<system>>
+actor "Phone dialler" as Dialler <<system>>
 
 rectangle "VeriTalk" {
-  usecase "UC-1 Manage consent\nto call analysis" as UC1
-  usecase "UC-2 Analyse a recorded call" as UC2
-  usecase "UC-3 Analyse a live call\non speakerphone" as UC3
-  usecase "UC-4 Warn about high risk\nduring a live call" as UC4
+  usecase "UC-1 Manage consent" as UC1
+  usecase "UC-9 Analyse the text\nof a dialogue" as UC9
   usecase "UC-5 View a risk report" as UC5
   usecase "UC-6 Delete reports\nand personal data" as UC6
-  usecase "UC-7 Share a risk report" as UC7
-  usecase "UC-8 View a shared risk report" as UC8
+  usecase "UC-7 Share a report\nor close access to it" as UC7
+  usecase "UC-8 View a shared report" as UC8
+  usecase "UC-10 Get help first\nat the high level" as UC10
+  usecase "UC-11 Open crisis contacts" as UC11
 }
 
 ' Primary actors on the left
 User --> UC1
-User --> UC2
-User --> UC3
+User --> UC9
 User --> UC5
 User --> UC6
 User --> UC7
-Family --> UC8
+User --> UC11
+Relative --> UC8
+Relative --> UC11
 
-' Secondary actor on the right: responds to the use case
-UC2 --> Dialer : obtain recording
+' Secondary actors on the right: take part in the use case
+UC9 --> SourceApp : receive shared text
+UC11 --> Dialler : open with the number
+UC10 --> Dialler : open with the number
 
 ' Conditional behaviour
-UC4 .> UC3 : <<extend>>\ncondition: {risk score ≥ warning threshold}
+UC10 .> UC5 : <<extend>>\ncondition: {level = high}
+UC10 .> UC8 : <<extend>>\ncondition: {level = high}
 
 legend right
   | Notation | Meaning |
   | actor | Person or external system interacting with VeriTalk |
   | <<system>> | Secondary actor (external system) |
   | solid arrow | Actor participates in the use case |
-  | <<extend>> | Optional behaviour added under the stated condition |
-  Preconditions not drawn: the user is signed in;
-  UC-2 and UC-3 require consent given in UC-1.
+  | <<extend>> | Behaviour added under the stated condition |
+  Preconditions not drawn: the actor is signed in, except in UC-1 and UC-11;
+  UC-9 also requires consent given in UC-1.
+  VeriTalk never places a call: the user starts it in the dialler.
 endlegend
 @enduml

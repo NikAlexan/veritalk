@@ -49,7 +49,7 @@ The card does not state the risk level. The level follows from the annotation. A
 
 ### B. Synthetic Dialogues (D-2)
 
-- The model works outside the application. It never receives a text from a user.
+- The dialogues are written with Claude (Anthropic) in Russian, Kazakh and mixed language. The model works outside the application. It never receives a text from a user.
 - Test and validation cards are never given to the model.
 - Each item records the model name and version, the prompt version and the date.
 - A team member reads every dialogue and removes unnatural or unsafe ones. A Kazakh speaker reads every Kazakh and mixed dialogue.
@@ -186,14 +186,14 @@ A script checks the following before every version of the corpus:
 3. **No methods.** Dialogues do not name or describe methods of self-harm. A dialogue that needs a plan says only that a plan exists.
 4. **Care for authors and annotators.** The topic is stated before anyone agrees. Anyone can stop at any time without giving a reason. A session lasts at most one hour. People who are going through a crisis or a recent loss are asked not to take part. The confirmed contacts from the safety rules (VRT-25) are given to everyone.
 5. **Use.** The corpus is used only for VeriTalk. It is not given to organisations that want to screen people.
-6. **University rules.** The supervisor is asked whether the work with volunteers needs approval by an ethics committee. Volunteers are not invited before the answer.
+6. **University rules.** The team does not request approval by an ethics committee (team decision, Dec. 25, 2026). The corpus contains invented text only.
 
 ## VIII. Order of Work
 
 | Step | Result | Depends on |
 | --- | --- | --- |
 | 1 | Taxonomy v1 | VRT-26 |
-| 2 | Scenario cards for D-1, separate cards for D-2, consent form | Step 1, answer on ethics approval for volunteers |
+| 2 | Scenario cards for D-1, separate cards for D-2, consent form | Step 1 |
 | 3 | 30 staged dialogues, annotation guide, pilot agreement | Steps 1 and 2 (VRT-41) |
 | 4 | Remaining 120 staged and 150 synthetic dialogues | Step 3 |
 | 5 | Annotation, discussion of disagreements, checks from Section VI | Step 4 |
@@ -201,7 +201,7 @@ A script checks the following before every version of the corpus:
 
 If the team works without volunteers, each member writes 50 staged dialogues and annotates 100 staged dialogues written by the other two.
 
-YouTrack has a task for the pilot (step 3) but none for steps 4 to 6.
+YouTrack has a task for the pilot only (VRT-41). The team decided on Dec. 25, 2026 not to add separate tasks for steps 4 to 6. The target of 300 dialogues does not change.
 
 ## IX. Limitations
 
@@ -224,12 +224,10 @@ YouTrack has a task for the pilot (step 3) but none for steps 4 to 6.
 
 ## XI. Open Points
 
-1. **Kazakh.** The team must name the members who can write and annotate in Kazakh. The plan needs two of them.
+1. **Kazakh.** The language model writes only the training dialogues. The 45 Kazakh and 40 mixed dialogues of the test and validation sets are written by people, and two people who know Kazakh annotate them. The team must name these two people.
 2. **Expert.** Ask the supervisor for help, together with the review of the safety rules (VRT-25).
-3. **Ethics approval.** Ask the supervisor (Section VII.6).
-4. **Language model for D-2.** The [technology comparison](05-technology-comparison.md) names a self-hosted open model. If a hosted model is used instead, VRT-30 must record the change. No real data is sent to either.
-5. **Licence of D-3.** The MIT licence is stated for the version used in the experiments [2]. Before the full version is used, its licence must be checked separately.
-6. **Tasks.** Create YouTrack tasks for steps 4 to 6 of Section VIII.
+3. **Language model for D-2.** The [technology comparison](05-technology-comparison.md) names a self-hosted open model, but a hosted model is used. VRT-30 must record the change. No real data is sent to it.
+4. **Licence of D-3.** The MIT licence is stated for the version used in the experiments [2]. Before the full version is used, its licence must be checked separately.
 
 ## References
 

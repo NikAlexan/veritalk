@@ -125,6 +125,6 @@ All web pages were accessed on Dec. 26, 2026.
 
 [14] R. Valiullin, "Как работают государственные горячие линии психологической помощи в Казахстане" [How state psychological helplines work in Kazakhstan], _Youth.kz_, Feb. 27, 2026. [Online]. Available: <https://youth.kz/article/kak-rabotayut-gosudarstvennye-goryachie-linii-psihologicheskoj-pomoshi-v-kazahstane-lynJZlHNaAGhD3mtgeJd> (in Russian)
 
-[15] "Estimating suicide risk from text," _MIT News_, 2026. [Online]. Available: <https://news.mit.edu/2026/estimating-suicide-risk-from-text-0924>
+[15] J. Michalowski, "Estimating suicide risk from text," _MIT News_, Sep. 24, 2026. [Online]. Available: <https://news.mit.edu/2026/estimating-suicide-risk-from-text-0924>
 
 [16] Wysa Ltd, "Everyday Mental Health by Wysa," _UK Digital Marketplace_. [Online]. Available: <https://www.applytosupply.digitalmarketplace.service.gov.uk/g-cloud-14/services/987715074233145>

@@ -13,6 +13,27 @@ docker compose up --build
 
 Compose starts PostgreSQL, applies the database migrations and starts the API on port 8000. Check it with `curl http://localhost:8000/health`, which answers `{"status":"ok"}`. The interactive API description is at <http://localhost:8000/docs>.
 
+## API
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /health` | Answers `{"status": "ok"}` when the server runs |
+| `POST /analyze` | Takes `{"text": "..."}` and answers with the risk level and the evidence phrases |
+
+Example:
+
+```bash
+curl -X POST http://localhost:8000/analyze -H "Content-Type: application/json" -d '{"text": "Привет, как дела?"}'
+```
+
+```json
+{ "risk_level": "none", "evidence": [], "model_version": "stub-0" }
+```
+
+`risk_level` is one of `none`, `low`, `moderate`, `high`. An empty text or a text longer than 20,000 characters gets 422, and a failed analysis gets 503 with no level. The text of the dialogue is not stored, logged or repeated in error messages.
+
+For now `POST /analyze` uses a stub that finds nothing (`app/analysis.py`). The keyword baseline (VRT-43) replaces it by implementing the same `Analyzer` interface.
+
 ## Run without Docker
 
 You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
@@ -57,6 +78,7 @@ Read the generated file before you commit it. The migration test fails if the mo
 | --- | --- |
 | `app/main.py` | Creates the FastAPI application |
 | `app/routes/` | One file per group of endpoints |
+| `app/analysis.py` | Analyzer interface and the stub analyzer |
 | `app/models.py` | Database tables |
 | `app/config.py` | Settings from environment variables |
 | `migrations/` | Alembic database migrations |

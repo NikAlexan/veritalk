@@ -257,6 +257,70 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
+  /analyze:
+    servers:
+      - url: http://localhost:8000
+        description: Local development (src/server, Docker Compose). This path has no /v0 prefix.
+    post:
+      tags: [Analysis]
+      operationId: analyzeText
+      summary: Analyse a text (prototype endpoint, implemented)
+      description: |
+        The endpoint that the server implements now (VRT-44) and the mobile app calls (VRT-45).
+        It takes the plain text of a dialogue, without speaker marks, sign-in or consent, and saves
+        nothing. `POST /analyses` below is the planned contract that replaces it once sign-in, consent
+        and the indicator model exist.
+
+        Until the keyword baseline (VRT-43) is merged, the server uses a stub analyzer that returns
+        the level `none`, no evidence and `model_version: stub-0`.
+
+        The text is not stored, logged or repeated in an error message (NFR-7).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrototypeAnalyzeRequest'
+            example:
+              text: "Ты вчера не ответил. Как ты?\nЯ больше не хочу жить."
+      responses:
+        '200':
+          description: Analysis finished. The answer contains one of the four levels.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrototypeAnalyzeResponse'
+              example:
+                risk_level: none
+                evidence: []
+                model_version: stub-0
+        '422':
+          description: |
+            The text is missing, empty after removing spaces, not a string, or longer than
+            20,000 characters. No level is given (SR-4). The answer names the field and the problem
+            but never repeats the text.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrototypeValidationError'
+              example:
+                detail:
+                  - loc: [body, text]
+                    type: string_too_short
+                    msg: String should have at least 1 character
+        '503':
+          description: The analysis failed. No level is given (SR-4).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [detail]
+                properties:
+                  detail:
+                    type: string
+                    const: analysis_failed
+
   /analyses:
     post:
       tags: [Analysis]
@@ -997,6 +1061,58 @@ components:
         - reasons_for_living
         - help_seeking
         - support
+
+    PrototypeAnalyzeRequest:
+      type: object
+      description: Request of the prototype endpoint `POST /analyze`.
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: Text of the dialogue. Spaces at both ends are removed before the length check.
+
+    PrototypeAnalyzeResponse:
+      type: object
+      description: Answer of the prototype endpoint `POST /analyze`.
+      required: [risk_level, evidence, model_version]
+      properties:
+        risk_level:
+          $ref: '#/components/schemas/Level'
+        evidence:
+          type: array
+          description: Phrases from the text that support the level. Empty when nothing was found.
+          items:
+            type: object
+            required: [phrase]
+            properties:
+              phrase:
+                type: string
+        model_version:
+          type: string
+          description: Analyzer that produced the result, for example `stub-0`
+
+    PrototypeValidationError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            required: [loc, type, msg]
+            properties:
+              loc:
+                type: array
+                items:
+                  oneOf:
+                    - type: string
+                    - type: integer
+              type:
+                type: string
+              msg:
+                type: string
 
     Level:
       type: string

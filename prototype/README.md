@@ -9,7 +9,7 @@ A clickable mockup of the application for the text-only, suicide-risk scope. It 
 
 ## How to Use
 
-Open [`index.html`](index.html) in a browser. There is nothing to install.
+Open the [published prototype](https://nikalexan.github.io/veritalk/prototype/), or open [`index.html`](index.html) in a browser. There is nothing to install.
 
 1. For the full flow, start at «Согласие» and follow the buttons in the phone.
 2. On «Текст разговора», choose one of the examples and press «Проверить».

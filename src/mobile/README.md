@@ -1,6 +1,6 @@
 # VeriTalk mobile app
 
-React Native app built with Expo and TypeScript. This is a spike (VRT-39): the navigation between all 11 screens works and the home screen shows whether the server is reachable. The other screens are placeholders.
+React Native app built with Expo and TypeScript. The home screen shows whether the server is reachable. The text input screen sends a dialogue to the server and opens the result: the report, or at the level *high* the safe-response screen first. The other screens are placeholders.
 
 ## Run on an Android phone
 
@@ -26,6 +26,10 @@ The app calls `GET /health` and expects status 200 with this body:
 { "status": "ok" }
 ```
 
+To analyse a text, the app calls `POST /analyze` with `{"text": "..."}`. The answer is described in the [server README](../server/README.md#api). The app needs at least two lines of dialogue. If the server cannot be reached, fails or sends an answer the app does not understand, the app shows an error with the emergency numbers and no level.
+
+The result is kept in memory until the app closes. It contains the level and the lines with the supporting phrases, not the full text.
+
 Expo Go allows plain HTTP during development. A release build needs HTTPS.
 
 ## Checks
@@ -43,5 +47,7 @@ npx expo-doctor
 | `src/app` | Screens. Each file is a route (Expo Router) |
 | `src/components` | Shared interface components |
 | `src/api` | Server address and requests |
+| `src/analysis` | The report built from the server's answer |
+| `src/content` | Texts fixed by the [safety rules](../../docs/11-safety.md) |
 | `src/theme` | Colours for the light and dark themes |
 | `tests` | Tests that run in Node.js |

@@ -52,7 +52,7 @@ The full proposal is available in [docs/01-proposal.md](docs/01-proposal.md).
 | Risk model | Fine-tuned XLM-RoBERTa base that finds indicators, rules that set the level, served with ONNX Runtime; keyword baseline |
 | ML tooling | PyTorch, Hugging Face Transformers, MLflow (experiments), DVC (data versioning) |
 | Data augmentation | Hosted large language model, offline, synthetic training dialogues only |
-| Storage | PostgreSQL 19; reports only |
+| Storage | PostgreSQL 18; reports only |
 | Deployment | Kubernetes (k3s) with GitHub Actions CI/CD; Docker Compose for local development |
 
 ## Current Status

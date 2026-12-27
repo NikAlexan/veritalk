@@ -57,7 +57,7 @@ The full proposal is available in [docs/01-proposal.md](docs/01-proposal.md).
 
 ## Current Status
 
-The scope changed after pre-defense 1: the project now covers suicide risk in dialogue text only. The proposal and this README describe the new scope. The other documents, the diagrams and the prototype still describe the earlier scope and are being updated one by one. Application code has not been started.
+The scope changed after pre-defense 1: the project now covers suicide risk in dialogue text only. The proposal and this README describe the new scope. The other documents and the diagrams still describe the earlier scope and are being updated one by one. The prototype has been rebuilt for the new scope. The Expo mobile client skeleton is in `src/mobile`. The backend skeleton and the `/analyze` endpoint are in review (pull requests #28 and #29).
 
 ## Project Links
 
@@ -74,4 +74,4 @@ Being updated to the new scope:
 - [Architecture description](docs/07-architecture.md) and [diagrams](diagrams/)
 - [Verification and evaluation plan](docs/08-verification-plan.md)
 - [Project management and risks](docs/09-risks-and-management.md)
-- [Clickable prototype](prototype/): open `prototype/index.html` in a browser
+- [Clickable prototype](https://nikalexan.github.io/veritalk/prototype/), published with GitHub Pages; it can also be opened locally from `prototype/index.html`

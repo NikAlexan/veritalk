@@ -1,22 +1,26 @@
 # Project Proposal
 
+**Version:** 2, Dec. 23, 2026 (task VRT-24). Replaces the version of Oct. 18, 2026, which is kept under the tag [`prob-period-1`](https://github.com/NikAlexan/veritalk/blob/prob-period-1/docs/01-proposal.md).
+
 ## I. Project Title
 
 **Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence**
 
 Working name: **VeriTalk**
 
+The title is unchanged. "Risk" means suicide risk, and a conversation is analysed as text.
+
 ## II. Project Team and Supervision
 
-The project is carried out by students of group SE-2410, Astana IT University. Responsibilities are distributed by technical area, as shown in Table I.
+The project is carried out by students of group SE-2410, Astana IT University. Table I shows who is responsible for each technical area.
 
 **TABLE I. Team Members and Responsibilities**
 
 | Member | Area | Responsibilities |
 | --- | --- | --- |
-| Nikita Vasilenko (Василенко Никита Александрович) | Backend | Speech recognition pipeline, server API, streaming analysis mode |
-| Danial Seit (Сеит Даниал Қайратұлы) | Frontend | Mobile client, user experience design and prototyping, usability testing; project management |
-| Abilkaiyr Ozbekbay (Өзбекбай Әбілқайыр Мұхамедұлы) | Machine learning | Dataset collection and annotation, risk model development and evaluation |
+| Nikita Vasilenko (Василенко Никита Александрович) | Backend | Server API, database, integration of the risk model, deployment |
+| Danial Seit (Сеит Даниал Қайратұлы) | Frontend, project management | Mobile client, user experience design and prototyping, user interviews and usability testing; project management |
+| Abilkaiyr Ozbekbay (Өзбекбай Әбілқайыр Мұхамедұлы) | Machine learning | Dataset collection and annotation, keyword baseline, risk model development and evaluation |
 
 **Supervisor:** Azamat Serek, PhD, Associate Professor, School of Software Engineering, Astana IT University.
 
@@ -24,108 +28,132 @@ The project is carried out by students of group SE-2410, Astana IT University. R
 
 ### A. Context
 
-Telephone fraud based on social engineering is a persistent and growing threat in Kazakhstan. Damage from online fraud in January–November 2025 amounted to 11.2 billion tenge, 96.7% of which was incurred by individuals [1]. In the same year, law enforcement agencies blocked approximately 85 million fraudulent phone calls [2], and telephone scams accounted for 22% of the common fraud schemes recorded by the anti-fraud centre of the National Bank [3]. The scale of the problem has prompted regulatory action: the state is introducing joint liability of banks and mobile operators for fraud cases involving their infrastructure [3].
+Suicide is a serious public health problem in Kazakhstan. The World Health Organization estimates the country's age-standardised suicide rate for 2023 at 18.2 per 100,000 people (uncertainty interval 14.7 to 22.3), against a global rate of 10.3 [1]. For men in Kazakhstan the estimate is 33.7 [1].
 
-A typical scam call follows a recognisable social engineering script. The caller impersonates a trusted authority (a bank security officer, a police investigator or a government official), creates a sense of urgency or threat, and guides the victim towards a harmful action: disclosing a one-time SMS code or card details, transferring funds to a so-called "safe account", taking out a loan, or installing remote-access software.
+National records show thousands of deaths every year. The Committee on Legal Statistics of the Prosecutor General's Office registered 3,476 suicides in January to November 2023, 3,188 in the same months of 2024 and 2,925 in 2025 [2]. The decline may not last: 711 suicides were recorded in the first quarter of 2026, 15 more than a year earlier, and 52 of the people who died were minors [3]. National rates are lower than the WHO estimates, so this proposal does not compare the two series with each other.
 
-### B. Limitations of Current Countermeasures
+### B. Why Relatives and Friends Need Support
 
-Current countermeasures operate predominantly at the level of call metadata: caller number reputation, spam databases and operator-side blocking. Such measures are inherently reactive, since a number must first be identified as fraudulent before it can be blocked, and they are circumvented by rotating numbers, including through SIM cards registered under false identities, of which nearly 100,000 cases had been detected in 2025 by late June [3]. Metadata-based measures provide no information about the content of the conversation itself, which is where the fraudulent intent is actually expressed.
+Many people express suicidal intent before they die. A meta-analysis of 36 studies covering 14,601 suicides found that 44.5% of the people had communicated their intent (95% confidence interval 35.4 to 53.8). The authors consider this figure likely to be an underestimate [4].
 
-Recent studies have shown that fraudulent intent can be detected from the content of the caller–target exchange using large language models, including in real time [4], [5]. The same studies identify unresolved limitations: imbalanced datasets, modest recall and model hallucination [4], as well as a trade-off between detection timeliness and recall [5]. Moreover, this line of research has not, to the team's knowledge, been applied to Russian- and Kazakh-language calls; this will be examined in the literature review and the existing system comparison. The Kazakh language poses additional difficulties: large open-source Kazakh speech corpora have become available only recently [6], [7], and everyday Kazakh speech frequently involves Kazakh–Russian code-switching [7], which a speech recognition and classification pipeline must accommodate.
+The people who receive these messages often cannot interpret them. In interviews with 31 relatives, friends and colleagues of 14 people who died by suicide, informants said that signs of distress were often oblique and hard to interpret, that they may have disregarded warning signals, and that taking action felt personally risky even when they knew something was seriously wrong [5].
 
-### C. Problem Statement
+The same evidence limits what an application may claim. Communication of intent alone does not predict suicide accurately enough [4]. VeriTalk therefore points out signs in a text and directs the user to help. It does not predict what a person will do.
 
-Mobile phone users in Kazakhstan lack a means of assessing, on the basis of conversation content, whether an ongoing or completed phone call constitutes a fraud attempt. Existing number-based protection does not analyse what is said during the call, and content-based detection approaches reported in the literature have not been adapted to the Russian–Kazakh bilingual setting or made available to end users in an explainable form.
+### C. Existing Research and the Gap
 
-### D. Working Assumptions
+Clinicians have structured instruments for this task. The Columbia-Suicide Severity Rating Scale (C-SSRS) separates suicidal ideation from suicidal behaviour and grades their severity [6]. It is an assessment instrument, not a tool for reading a conversation that has already taken place.
 
-The following assumptions underpin the proposed solution but have not yet been verified. They will be tested through interviews with prospective users and reported in the evidence of relevance document:
+Automatic detection of suicide risk in text is an active research area, but its language coverage is uneven:
 
-1. Users are willing to have a call analysed provided that the audio is not retained.
-2. A warning accompanied by specific evidence (e.g., "the caller requested an SMS code") is perceived as more credible and actionable than an unexplained risk label.
-3. Users are willing to place a call on speakerphone, or to upload a recording, in order to obtain an assessment.
+- **Multilingual models.** Zevallos et al. evaluated mBERT, XLM-R and mT5 on suicide-related texts in Spanish, English, German, Catalan, Portuguese and Italian [7]. Only the Spanish texts were original; the rest were machine-translated from them. Neither Russian nor Kazakh was included.
+- **Russian.** An open dataset of presuicidal signals from Russian Twitter was published in 2022 [8], and a larger dataset of social media texts was described in 2026 [9]. Both contain posts by single authors, not dialogues.
+- **Kazakh.** Bekishev et al. reported in 2023 that no database for this task existed in Kazakh. They built an experimental corpus and a keyword list from suicide notes and texts of suicide-related groups [10].
+
+The team has found no published model that detects suicide risk in Kazakh or mixed Kazakh-Russian dialogues. The literature review will test this claim.
+
+### D. Problem Statement
+
+Adults in Kazakhstan who are worried about a relative or friend have no accessible tool that examines the text of a conversation in Russian or Kazakh, shows which phrases may indicate suicide risk, and directs them to crisis help.
+
+### E. Working Assumptions
+
+The following assumptions have not been verified. The second wave of interviews and the usability test will examine them.
+
+1. Users are willing to submit the text of a private conversation if the full text is not stored.
+2. An assessment that shows the phrases behind it is more credible and useful than a risk label alone.
+3. Users can obtain the conversation as text by pasting it, sharing it from another application or typing it from memory.
+4. Seeing crisis contacts together with the assessment makes users more likely to seek help.
 
 ## IV. Target Users
 
-The primary users are individual mobile phone users in Kazakhstan who receive calls in Russian or Kazakh, with particular attention to groups at elevated risk of social engineering, such as older adults and users with limited digital literacy. Secondary stakeholders include family members who assist vulnerable users in assessing suspicious calls and, prospectively, anti-fraud units of banks and mobile operators, for which the risk assessment model could serve as a component of their own systems.
+The primary users are adults in Kazakhstan who are worried about a relative or friend and have a conversation with that person in Russian, Kazakh or a mixture of both.
+
+The secondary users are relatives with whom the primary user chooses to share a report.
+
+The application is not intended for clinical assessment or for organisations that want to screen people.
 
 ## V. Aim
 
-The aim of the project is to develop a mobile application with a server-side artificial intelligence component that assesses the fraud risk of a phone conversation on the basis of its content and provides the user with an explanation of the assessment.
+The aim of the project is to develop a mobile application with a server-side artificial intelligence component that finds signs of suicide risk in the text of a conversation, shows the evidence and guides the user to crisis help.
 
 ## VI. Objectives
 
-The objectives and their completion criteria are listed in Table II. The numerical thresholds are preliminary and will be finalised in the verification and evaluation plan.
+Table II lists the objectives. Each one is done only when every part of its completion criterion is met. The verification plan will define the measurement conditions.
 
 **TABLE II. Project Objectives and Completion Criteria**
 
 | # | Objective | Completion criterion |
 | --- | --- | --- |
-| O1 | Construct an annotated corpus of fraudulent and legitimate phone conversations in Russian and Kazakh, together with a documented taxonomy of fraud indicators | The corpus contains at least 300 annotated transcripts, of which at least 100 are in Kazakh or mixed Kazakh–Russian; every conversation and indicator is annotated according to the documented taxonomy |
-| O2 | Implement a speech recognition pipeline for Russian and Kazakh call audio | Recordings in both languages are transcribed automatically; word error rate is measured on a held-out test set and reported separately for each language |
-| O3 | Develop a risk assessment model that produces a risk score (0–100), the detected fraud indicators and the transcript segments supporting each indicator | On a held-out test set, the model achieves a higher F1 score than a keyword-based baseline, reported separately for Russian and Kazakh |
-| O4 | Implement a server API supporting two modes: analysis of a complete recording and near real-time analysis of a conversation streamed in segments | Both modes operate end-to-end; in streaming mode, the risk score is updated within the latency threshold specified in the evaluation plan |
-| O5 | Develop a mobile application for submitting recordings, conducting live analysis via speakerphone, and viewing explained risk reports | All three scenarios can be completed on a physical device |
-| O6 | Evaluate the system against the baseline and with prospective users | An evaluation report presents precision, recall, F1 score and latency in comparison with the baseline, together with the results of usability testing with at least five participants |
+| O1 | Build an annotated corpus of dialogues in Russian and Kazakh and a documented taxonomy of risk indicators | The corpus contains at least 300 dialogues, at least 100 of them in Kazakh or mixed Kazakh-Russian; every dialogue is annotated according to the documented taxonomy; the test set is frozen and contains no synthetic dialogues |
+| O2 | Implement a keyword baseline | The baseline runs on the frozen test set, and its F1 score and its recall on the high risk level are reported separately for Russian and Kazakh |
+| O3 | Develop a risk model based on XLM-RoBERTa that finds indicators and supporting phrases, with rules that set one of four risk levels | On the frozen test set the model achieves a higher F1 score than the baseline for Russian and for Kazakh; recall on the high risk level is reported for each language |
+| O4 | Implement a server API | Sign-in, consent, analysis, reports, deletion, sharing and crisis contacts work according to the OpenAPI contract and pass automated tests |
+| O5 | Develop a mobile application | A user can give consent, submit a text, view the report, open crisis contacts, delete a report and share a report on two physical Android devices |
+| O6 | Evaluate the system | An evaluation report compares the model with the baseline and includes a manual check of 20 reports and a usability test with at least five participants |
 
 ## VII. Expected Outcomes
 
-The project is expected to deliver the following:
-
-1. A functional prototype comprising a mobile application and a server supporting recording-based and streaming analysis.
-2. An annotated corpus of Russian and Kazakh phone conversations and a documented taxonomy of fraud indicators.
-3. A trained risk assessment model and a rule-based baseline for comparative evaluation.
-4. An evaluation report covering classification quality, latency and usability.
-5. Technical documentation, including requirements specification, architectural description, diagrams and a user guide.
+1. A working prototype: a mobile application and a server that analyse the text of a dialogue.
+2. An annotated corpus of Russian, Kazakh and mixed dialogues, and a taxonomy of nine risk indicators and three protective factors.
+3. A trained risk model and a keyword baseline for comparison.
+4. An evaluation report covering classification quality for each language, report quality and usability.
+5. Technical documentation: requirements, safety rules, architecture, diagrams, API contract and user guide.
 
 ## VIII. Scope
 
 ### A. Inclusions
 
-The project covers the analysis of uploaded call recordings and the near real-time analysis of calls conducted on speakerphone, captured through the device microphone. Recordings may originate, for example, from the pre-installed dialer of the device, which is not subject to the restrictions imposed on third-party applications [8], [9]. Both Russian and Kazakh are supported, including conversations with code-switching between the two languages.
+**Input.** The user pastes or types the text of a dialogue, or shares it from another application, and marks who is speaking. Russian, Kazakh and mixed text are supported.
 
-Risk assessment is limited to fraud and social engineering, characterised by indicators such as authority impersonation, urgency and threats, requests for one-time codes or payment card data, instructions to transfer funds or take out loans, requests to install remote-access software, and demands for secrecy. Each assessment comprises a risk score, the detected indicators and the supporting transcript segments. The system follows a privacy-by-design approach: audio is deleted upon completion of the analysis, and only the resulting report is retained, subject to user consent.
+**Assessment.** The model looks for nine risk indicators: wish to die, active suicidal thoughts, plan or preparation, past attempt, hopelessness, perceived burdensomeness, isolation, farewell statements and acute crisis. It also looks for three protective factors: reasons for living, help-seeking and support. The C-SSRS [6] is the starting point for the indicators of ideation and behaviour. Rules combine the findings into one of four levels: none, low, moderate or high.
+
+**Result.** The report shows the level, the indicators found and the phrases that support them. At the high level, a safe-response screen with crisis contacts opens before the report. Every report states that it is not a diagnosis. When no indicators are found, the application says that no signs were found in this text. It never says that there is no risk.
+
+**Privacy.** Analysis starts only after the user gives consent and submits a text. The full text of the dialogue is not stored. A saved report contains the level, the indicators and the supporting phrases, and the user can delete it.
+
+**Sharing.** The user can share a report with a relative.
 
 ### B. Exclusions
 
-The following are excluded from the scope of the project:
-
-1. **Direct capture of call audio from the telephony stack.** On Android, voice call audio can be captured only by privileged pre-installed applications [8], and Google Play prohibits the use of the Accessibility API by third-party applications for call recording [9]. This capability is therefore available only to device manufacturers and mobile operators.
-2. **Automatic blocking or termination of calls.** The system informs the user and leaves the decision to them.
-3. **Detection of synthetic (cloned) voices.** This constitutes a distinct research problem and may be considered as an extension if time permits.
-4. **Integration with banking or mobile operator systems.**
-5. **Number-based spam detection**, which is already provided by existing applications.
+1. **Audio.** The application does not record, upload or transcribe calls. The supervisor pointed out that Android and iOS do not allow real-time call recording and that recording calls is considered illegal.
+2. **Diagnosis.** The result does not replace an assessment by a specialist.
+3. **Automatic contact.** The application never calls or writes to crisis services, relatives or the person in the conversation. The user decides what to do.
+4. **Monitoring of another person.** There is no background analysis, no access to another person's device or accounts, and no continuous tracking.
+5. **Other types of risk.** Only suicide risk is assessed.
 6. **Languages other than Russian and Kazakh.**
+
+Analysis of text while the user is typing is optional and will be considered only if the main scope is finished on time.
 
 ## IX. Engineering Complexity
 
-The engineering complexity of the project arises from the integration of several technically demanding components:
-
-1. **A multi-stage AI pipeline.** Audio is processed through speech recognition, fraud indicator detection, risk scoring and explanation generation. Recognition errors propagate to subsequent stages, so their effect on classification quality must be measured and mitigated.
-2. **Machine learning under data scarcity.** Annotated scam call data in Russian and Kazakh is not publicly available to the team's knowledge, so the corpus must be collected, annotated and potentially augmented with synthetic data, and the model must be evaluated rigorously against a baseline.
-3. **Bilingual processing with a low-resource language.** Kazakh has substantially fewer speech and text resources than Russian [6], [7], and code-switching within a single conversation [7] must be handled by both the recognition and the classification stages.
-4. **Near real-time streaming.** The streaming mode requires audio segmentation, incremental transcription and continuous re-scoring within a defined latency budget.
-5. **Explainability.** The system must justify each assessment by reference to specific indicators and transcript evidence rather than present an opaque score.
-6. **Privacy and security.** Phone conversations constitute highly sensitive personal data, which constrains where processing takes place, what is stored and for how long.
-7. **Distributed architecture.** The mobile client, the server API and the machine learning components must be integrated, deployed and tested as a single system.
+1. **Little data in a sensitive area.** The team has found no annotated corpus of Kazakh or mixed dialogues for this task. The team must build one from staged and synthetic dialogues, measure agreement between annotators and keep synthetic data out of the test set.
+2. **Two languages in one conversation.** Kazakh has far fewer resources for this task than Russian, and a dialogue can switch between them. Quality must be measured for each language, because an average can hide poor results in Kazakh.
+3. **Unequal cost of errors.** A missed high-risk dialogue may cost more than a false alarm, while frequent false alarms cause distress and reduce trust. The model, the level rules and the evaluation must account for both.
+4. **Dialogue context.** The same phrase can be a joke, a quotation or a statement about someone else. The system must take into account who is speaking and what was said before.
+5. **Explainability.** Every level must be traceable to indicators and phrases that the user can check.
+6. **Safety by design.** Safety rules affect the order of screens, the wording and the behaviour of the system when analysis fails.
+7. **Privacy.** The text contains health-related information about a person who has not used the application. This limits what may be stored, logged and shared.
+8. **Distributed system.** The mobile client, server API, model and database must be integrated, deployed and tested together.
 
 ## References
 
-[1] "«Рекордное количество». Сколько случаев мошенничества в сети зарегистрировали в Казахстане в 2025 году" ["A record number": How many cases of online fraud were registered in Kazakhstan in 2025], _Informburo.kz_, Dec. 31, 2025. Accessed: Oct. 16, 2026. [Online]. Available: <https://informburo.kz/novosti/rekordnoe-kolicestvo-skolko-slucaev-mosennicestva-v-seti-zaregistrirovali-v-kazaxstane-v-2025-godu> (in Russian)
+[1] World Health Organization, "Age-standardized suicide rates (per 100 000 population)," _Global Health Observatory_, indicator MH_12, data for Kazakhstan and the world, 2023. Accessed: Dec. 23, 2026. [Online]. Available: <https://ghoapi.azureedge.net/api/MH_12>
 
-[2] D. Pokidaev, "Kazakhstan blocked nearly 85 million fraudulent phone calls in 2025," _The Times of Central Asia_, Jan. 12, 2026. Accessed: Oct. 16, 2026. [Online]. Available: <https://timesca.com/kazakhstan-blocks-nearly-85-million-fraudulent-phone-calls-in-2025/>
+[2] O. Ushakova, "Число суицидов в Казахстане сократилось на четверть" [The number of suicides in Kazakhstan fell by a quarter], _Inbusiness.kz_, Jan. 6, 2026. Accessed: Dec. 23, 2026. [Online]. Available: <https://inbusiness.kz/ru/news/chislo-suicidov-v-kazahstane-sokratilos-na-chetvert> (in Russian). Only the case counts are cited; the percentage in the headline does not match them.
 
-[3] D. Pokidaev, "Kazakhstan to hold banks and mobile operators liable for online fraud losses," _The Times of Central Asia_, Jun. 24, 2025. Accessed: Oct. 16, 2026. [Online]. Available: <https://timesca.com/kazakhstan-to-hold-banks-and-mobile-operators-liable-for-online-fraud-losses/>
+[3] A. Nosko, "Suicides in Kazakhstan rise again after two years of decline," _Orda.kz_, Apr. 30, 2026. Accessed: Dec. 23, 2026. [Online]. Available: <https://en.orda.kz/suicides-in-kazakhstan-rise-again-after-two-years-of-decline-10273/>
 
-[4] Z. Shen, K. Wang, Y. Zhang, G. Ngai, and E. Y. Fu, "Combating phone scams with LLM-based detection: Where do we stand?" 2024, _arXiv:2409.11643_.
+[4] M. Pompili et al., "The communication of suicidal intentions: a meta-analysis," _Psychological Medicine_, vol. 46, no. 11, pp. 2239–2253, 2016, doi: 10.1017/S0033291716000696.
 
-[5] Z. Shen, S. Yan, Y. Zhang, X. Luo, G. Ngai, and E. Y. Fu, "'It warned me just at the right moment': Exploring LLM-based real-time detection of phone scams," 2025, _arXiv:2502.03964_.
+[5] C. Owens et al., "Recognising and responding to suicidal crisis within family and social networks: qualitative study," _BMJ_, vol. 343, d5801, 2011, doi: 10.1136/bmj.d5801.
 
-[6] Y. Khassanov, S. Mussakhojayeva, A. Mirzakhmetov, A. Adiyev, M. Nurpeiissov, and H. A. Varol, "A crowdsourced open-source Kazakh speech corpus and initial speech recognition baseline," in _Proc. 16th Conf. Eur. Chapter Assoc. Comput. Linguistics (EACL)_, 2021, pp. 697–706, doi: 10.18653/v1/2021.eacl-main.58.
+[6] K. Posner et al., "The Columbia-Suicide Severity Rating Scale: initial validity and internal consistency findings from three multisite studies with adolescents and adults," _American Journal of Psychiatry_, vol. 168, no. 12, pp. 1266–1277, 2011, doi: 10.1176/appi.ajp.2011.10111704.
 
-[7] S. Mussakhojayeva, Y. Khassanov, and H. A. Varol, "KSC2: An industrial-scale open-source Kazakh speech corpus," in _Proc. Interspeech_, 2022, pp. 1367–1371, doi: 10.21437/Interspeech.2022-421.
+[7] R. J. Zevallos, A. M. Schoene, and J. E. Ortega, "The first multilingual model for the detection of suicide texts," in _Proc. 2nd Workshop on Scaling Up Multilingual & Multi-Cultural Evaluation (SumEval)_, 2025, pp. 1–11. [Online]. Available: <https://aclanthology.org/2025.sumeval-2.1/>
 
-[8] Android Developers, "Sharing audio input." Accessed: Oct. 16, 2026. [Online]. Available: <https://developer.android.com/media/platform/sharing-audio-input>
+[8] I. Buyanov, "Dataset for presuicidal signal detection," _Mendeley Data_, version 1, 2022, doi: 10.17632/86v3z38dc7.1.
 
-[9] S. Dent, "Google is banning third-party call recording apps from the Play Store," _Engadget_, Apr. 22, 2022. Accessed: Oct. 16, 2026. [Online]. Available: <https://www.engadget.com/google-is-banning-third-party-call-recording-apps-from-the-play-store-093201443.html>
+[9] I. Buyanov, D. Yaskova, D. Serenko, D. Shkereda, A. Yaskov, and I. Sochenkov, "The methodology of constructing the large-scale dataset for detecting presuicidal and anti-suicidal signals in social media texts in Russian," 2026, _arXiv:2608.00497_.
+
+[10] A. T. Bekishev, K. E. Nursakitov, S. Zh. Rakhmetullina, S. K. Kumargazhanova, and A. M. Urkumbaeva, "Creation of a dictionary of keywords for a classifier of texts containing dangerous content in the cyberspace of Kazakhstan," _Bulletin of D. Serikbayev EKTU_, no. 3, pp. 78–85, 2023, doi: 10.51885/1561-4212_2023_3_78 (in Russian).

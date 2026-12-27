@@ -1,685 +1,937 @@
-const INDICATORS = {
-  authority: { label: 'Выдаёт себя за официальное лицо', confidence: 0.93 },
-  urgency: { label: 'Срочность и угрозы', confidence: 0.88 },
-  otp: { label: 'Просит одноразовый код', confidence: 0.96 },
-  secrecy: { label: 'Требует сохранять тайну', confidence: 0.81 },
+const NOTICE = 'Это не диагноз. Приложение ищет признаки в тексте и может ошибаться.';
+const OWN_SITUATION =
+  'Если речь о вас, вы не одни. Позвоните 111 или 112 или скажите об этом человеку, которому доверяете.';
+const MIN_LINES = 2;
+const ANALYSIS_TIME_MS = 1400;
+const OPEN_WITHOUT_SIGN_IN = ['consent', 'sign-in', 'crisis-contacts'];
+
+const ICONS = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+  history: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  phone: '<path d="M6 4h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2L20 15v3a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2z"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
 
-const TRANSCRIPT = [
-  {
-    start: 2,
-    end: 6,
-    indicator: 'authority',
-    phrase: 'служба безопасности банка',
-    text: 'Здравствуйте, это служба безопасности банка.',
-    scoreAfter: 20,
-  },
-  {
-    start: 9,
-    end: 13,
-    indicator: 'urgency',
-    phrase: 'подозрительная операция',
-    text: 'Сіздің картаңыз бойынша подозрительная операция.',
-    scoreAfter: 38,
-  },
-  {
-    start: 15,
-    end: 19,
-    indicator: 'urgency',
-    phrase: 'действуйте прямо сейчас',
-    text: 'Чтобы отменить перевод, действуйте прямо сейчас.',
-    scoreAfter: 55,
-  },
-  {
-    start: 23,
-    end: 27,
-    indicator: 'otp',
-    phrase: 'код из SMS',
-    text: 'Назовите код из SMS, который сейчас придёт.',
-    scoreAfter: 78,
-  },
-  {
-    start: 31,
-    end: 35,
-    indicator: 'secrecy',
-    phrase: 'Никому не говорите',
-    text: 'Никому не говорите об этом разговоре.',
-    scoreAfter: 91,
-  },
+const TABS = [
+  { screen: 'home', label: 'Главная', icon: 'home' },
+  { screen: 'history', label: 'История', icon: 'history' },
+  { screen: 'crisis-contacts', label: 'Помощь', icon: 'phone' },
+  { screen: 'settings', label: 'Настройки', icon: 'settings' },
 ];
 
-const WARNING_THRESHOLD = 70;
-
-const ANALYSIS_STEPS = [
-  'Загрузка записи',
-  'Поиск речи (VAD)',
-  'Распознавание речи (рус. / каз.)',
-  'Оценка индикаторов',
-  'Формирование объяснения',
+// Extra entries in the side list: states that are not separate screens.
+const STATES = [
+  { id: 'high', label: 'Высокий уровень: сначала помощь' },
+  { id: 'none', label: 'Отчёт: признаки не найдены' },
+  { id: 'error', label: 'Ошибка анализа' },
+  { id: 'no-consent', label: 'Анализ без согласия' },
+  { id: 'from-app', label: 'Текст из другого приложения' },
 ];
-
-const USE_CASES = [
-  { id: 'UC-1', title: 'Согласие на анализ', screen: 'consent', role: 'user' },
-  { id: 'UC-2', title: 'Анализ записи звонка', screen: 'upload', role: 'user' },
-  { id: 'UC-3', title: 'Анализ звонка в реальном времени', screen: 'live', role: 'user' },
-  { id: 'UC-4', title: 'Предупреждение о высоком риске', screen: 'live', role: 'user' },
-  { id: 'UC-5', title: 'Просмотр отчёта о риске', screen: 'report', role: 'user' },
-  { id: 'UC-6', title: 'Удаление отчётов и данных', screen: 'settings', role: 'user' },
-  { id: 'UC-7', title: 'Отправка отчёта родственнику', screen: 'share', role: 'user' },
-  { id: 'UC-8', title: 'Просмотр общего отчёта (родственник)', screen: 'sharedWithMe', role: 'family' },
-];
-
-const API_CALLS = {
-  consent: 'PUT /v1/consents {analysis, report_storage}',
-  consentRequired: 'POST /v1/recordings -> 403 consent_required',
-  home: 'GET /v1/reports',
-  upload: 'POST /v1/recordings (multipart) -> 202 {job_id}',
-  analysing: 'GET /v1/jobs/{job_id} -> report_id; audio deleted',
-  analysisFailed: 'GET /v1/jobs/{job_id} -> failed: no_speech, audio_deleted: true',
-  live: 'WS /v1/live: audio chunks -> {score, indicators, warning}',
-  report: 'GET /v1/reports/{id} | DELETE /v1/reports/{id}',
-  familyReport: 'GET /v1/shared-reports/{id} (read-only)',
-  share: 'POST /v1/reports/{id}/shares | DELETE .../shares/{id}',
-  settings: 'PUT /v1/consents | DELETE /v1/reports',
-  sharedWithMe: 'GET /v1/shared-reports',
-};
-
-function riskColor(score) {
-  if (score >= 70) return '#c62828';
-  if (score >= 40) return '#ed6c02';
-  return '#2e7d32';
-}
-
-function riskLevel(score) {
-  if (score >= 70) return 'Высокий риск';
-  if (score >= 40) return 'Средний риск';
-  return 'Низкий риск';
-}
-
-function formatTime(seconds) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
-function highlight(segment) {
-  return segment.text.replace(segment.phrase, `<mark>${segment.phrase}</mark>`);
-}
-
-function modeLabel(report) {
-  return report.mode === 'live' ? 'Живой анализ' : 'Запись звонка';
-}
-
-function createReport(mode, id) {
-  return {
-    id,
-    mode,
-    score: 91,
-    date: '19 окт., 14:02',
-    segments: TRANSCRIPT,
-    sharedWith: mode === 'recording' ? ['Родственник'] : [],
-  };
-}
 
 let state;
-let liveTimer;
+let analysisTimer;
+let toastTimer;
 
-function idleLiveSession() {
-  return { listening: false, heard: 0, warningVisible: false, warned: false };
+function emptyDraft() {
+  return { text: '', speakers: {}, error: false, notExample: false, fromApp: false };
 }
 
 function resetState() {
-  clearInterval(liveTimer);
+  clearTimeout(analysisTimer);
   state = {
     screen: 'consent',
+    previous: null,
+    signedIn: false,
+    // 'relative' is the account of the person who receives a report.
     role: 'user',
     consent: { analysis: false, storage: false },
-    reports: [createReport('recording', 1)],
-    currentReportId: 1,
+    draft: emptyDraft(),
+    analysing: false,
+    reports: [
+      createReport('moderate', '22 декабря, 19:40', ['aigerim']),
+      createReport('high', '20 декабря, 23:05'),
+      createReport('low', '18 декабря, 12:15'),
+      createReport('none', '12 декабря, 20:30'),
+    ],
     unsavedReport: null,
-    expandedIndicators: {},
-    live: idleLiveSession(),
-    analysisStep: 0,
-    runId: 0,
-    toastMessage: '',
-    pendingDelete: null,
-    justAnalysed: false,
+    reportId: 'moderate-0',
+    helpSeenFor: null,
+    helpLeadsTo: 'report',
+    recipient: null,
+    dialog: null,
   };
 }
 
+let reportCounter = 0;
+
+function createReport(exampleId, date, sharedWith = [], speakers = {}) {
+  const example = EXAMPLES[exampleId];
+  const lines = parseLines(example.lines.join('\n'), speakers);
+  return {
+    id: `${exampleId}-${date ? 0 : ++reportCounter}`,
+    level: example.level,
+    date: date || 'Сегодня',
+    sharedWith: [...sharedWith],
+    findings: example.findings.map((finding) => ({
+      type: finding.type,
+      phrase: finding.phrase,
+      text: lines[finding.line].text,
+      speaker: lines[finding.line].speaker,
+    })),
+  };
+}
+
+// "Я:" marks the user, any other name before a colon marks the other person.
+// A mark set by hand in `speakers` wins.
+function parseLines(text, speakers = {}) {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, index) => {
+      const match = line.match(/^([^:]{1,30}):\s*(.+)$/);
+      const detected = match ? (match[1].trim().toLowerCase() === 'я' ? 'me' : 'other') : null;
+      return { text: match ? match[2] : line, speaker: speakers[index] || detected };
+    });
+}
+
+function findExample(text) {
+  const normalise = (value) => value.split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
+  return Object.keys(EXAMPLES).find((id) => EXAMPLES[id].lines.join('\n') === normalise(text));
+}
+
 function currentReport() {
-  return (
-    state.reports.find((report) => report.id === state.currentReportId) ||
-    state.unsavedReport
-  );
+  if (state.unsavedReport?.id === state.reportId) return state.unsavedReport;
+  return state.reports.find((report) => report.id === state.reportId);
 }
 
-function topBar(title, useCase, backTo) {
-  const backButton = backTo
-    ? `<button data-action="navigate" data-value="${backTo}">←</button>`
+function ownReports() {
+  return state.role === 'relative' ? [] : state.reports;
+}
+
+function sharedReport() {
+  return state.reports.find((report) => report.sharedWith.length);
+}
+
+function escapeHtml(value) {
+  return value.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
+}
+
+function plural(count, one, few, many) {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return `${count} ${many}`;
+  if (last === 1) return `${count} ${one}`;
+  if (last >= 2 && last <= 4) return `${count} ${few}`;
+  return `${count} ${many}`;
+}
+
+// ---------- Building blocks ----------
+
+function icon(name) {
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+function button(label, action, value = '', kind = '', attributes = '') {
+  return `<button type="button" class="btn ${kind}" data-action="${action}" data-value="${value}" ${attributes}>${label}</button>`;
+}
+
+function topBar(title, backTo) {
+  const back = backTo
+    ? `<button type="button" class="back" data-action="navigate" data-value="${backTo}" aria-label="Назад">${icon('back')}</button>`
     : '';
-  return `
-    <div class="top-bar">
-      ${backButton}${title}
-      <span class="uc-tag">${useCase}</span>
-    </div>`;
+  return `<div class="top-bar">${back}<h1 tabindex="-1">${title}</h1></div>`;
 }
 
-function bottomNav() {
-  const onSettings = state.screen === 'settings';
-  return `
-    <div class="bottom-nav">
-      <button class="${onSettings ? '' : 'on'}" data-action="navigate" data-value="home">Главная</button>
-      <button class="${onSettings ? 'on' : ''}" data-action="navigate" data-value="settings">Настройки</button>
-    </div>`;
+function tabBar() {
+  const tabs = TABS.map(
+    (tab) => `
+      <button type="button" data-action="navigate" data-value="${tab.screen}" ${state.screen === tab.screen ? 'aria-current="page"' : ''}>
+        ${icon(tab.icon)}<span>${tab.label}</span>
+      </button>`,
+  ).join('');
+  return `<nav class="tab-bar" aria-label="Разделы">${tabs}</nav>`;
 }
 
-function consentToggle(key, label) {
+function page({ title, backTo, content, tabs = false }) {
+  return `${topBar(title, backTo)}<div class="content">${content}</div>${tabs ? tabBar() : ''}`;
+}
+
+function notice() {
+  return `<p class="notice">${NOTICE}</p>`;
+}
+
+function contactsLink() {
+  return button(`${icon('phone')} Кризисные контакты`, 'navigate', 'crisis-contacts', 'secondary');
+}
+
+function toggle(key, title, text) {
   return `
-    <label class="toggle-row">
-      <span>${label}</span>
-      <input type="checkbox" data-consent="${key}" ${state.consent[key] ? 'checked' : ''}>
+    <label class="toggle">
+      <span><b>${title}</b><small>${text}</small></span>
+      <input type="checkbox" id="consent-${key}" data-consent="${key}" ${state.consent[key] ? 'checked' : ''}>
     </label>`;
 }
 
-function riskGauge(score) {
+function levelPanel(level) {
+  const steps = Object.entries(LEVELS)
+    .map(([id, item]) => `<li ${id === level ? 'aria-current="true"' : ''}>${item.short}</li>`)
+    .join('');
   return `
-    <div class="gauge" style="--c:${riskColor(score)}">
-      <b>${score}</b><small>/100</small>
-    </div>
-    <div class="level" style="color:${riskColor(score)}">${riskLevel(score)}</div>`;
+    <section class="level level-${level}">
+      <h2>${LEVELS[level].title}</h2>
+      <p>${LEVELS[level].text}</p>
+      <ol aria-label="Четыре уровня">${steps}</ol>
+    </section>`;
 }
 
-function reportCard(report, subtitle) {
-  return `
-    <div class="card" data-action="openReport" data-value="${report.id}">
-      <span class="chip" style="background:${riskColor(report.score)}">${report.score}</span>
-      ${riskLevel(report.score)}<br>
-      <small>${subtitle}</small>
-    </div>`;
+function highlight(finding) {
+  return escapeHtml(finding.text).replace(finding.phrase, `<mark>${finding.phrase}</mark>`);
 }
 
-function confirmDialog(title, text) {
+function findingsList(findings, names, title) {
+  const items = findings.filter((finding) => names[finding.type]);
+  if (!items.length) return '';
   return `
-    <div class="modal">
-      <div>
-        <b>${title}</b>
-        <p>${text}</p>
-        <button class="btn danger" data-action="confirmDelete">Удалить</button>
-        <button class="btn secondary" data-action="cancelDelete">Отмена</button>
-      </div>
-    </div>`;
+    <section>
+      <h2>${title}</h2>
+      ${items
+        .map(
+          (finding) => `
+            <div class="finding">
+              <h3>${names[finding.type]}</h3>
+              <blockquote>${highlight(finding)}</blockquote>
+              <small>${finding.speaker === 'me' ? 'Ваши слова' : 'Слова собеседника'}</small>
+            </div>`,
+        )
+        .join('')}
+    </section>`;
 }
 
-function consentRequiredScreen() {
+function reportBody(report) {
   return `
-    ${topBar('Нужно согласие', 'UC-1')}
-    <div class="content">
-      <h3>Анализ выключен</h3>
-      <p>VeriTalk не может анализировать звонки без вашего согласия. Ничего не было отправлено.</p>
-      <button class="btn" data-action="navigate" data-value="consent">Открыть согласие</button>
-    </div>`;
+    ${findingsList(report.findings, RISK_INDICATORS, 'Признаки риска')}
+    ${findingsList(report.findings, PROTECTIVE_FACTORS, 'На что можно опереться')}`;
 }
 
-function highRiskWarning(score) {
-  return `
-    <div class="alert">
-      <b>UC-4 · Высокий риск · ${score}/100</b>
-      <h2>Похоже на мошенничество</h2>
-      <div class="alert-reason">
-        Собеседник просит код из SMS. Настоящий банк никогда его не спрашивает.
-      </div>
-      <div class="alert-advice">
-        Не называйте коды и не переводите деньги. Можно завершить звонок и
-        перезвонить в банк по номеру на карте.
-      </div>
-      <button data-action="dismissWarning">Понятно</button>
-    </div>`;
+function reportSummary(report) {
+  const risks = report.findings.filter((finding) => RISK_INDICATORS[finding.type]).length;
+  return risks ? plural(risks, 'признак', 'признака', 'признаков') : 'Фраз в отчёте нет';
 }
+
+function reportCard(report) {
+  return `
+    <button type="button" class="card report-card" data-action="openReport" data-value="${report.id}">
+      <span class="dot level-${report.level}"></span>
+      <span><b>${LEVELS[report.level].title}</b><small>${report.date} · ${reportSummary(report)}</small></span>
+    </button>`;
+}
+
+function callButton(number, label) {
+  return `
+    <button type="button" class="call" data-action="askCall" data-value="${number}">
+      <b>${number}</b><span>${label}</span>
+    </button>`;
+}
+
+function emptyState(text) {
+  return `<p class="empty">${text}</p>`;
+}
+
+// ---------- Screens ----------
 
 const screens = {
-  consent: () => `
-    ${topBar('Прежде чем начать', 'UC-1')}
-    <div class="content">
-      <p>
-        VeriTalk анализирует <b>содержание</b> звонка на нашем сервере. Аудио
-        удаляется сразу после окончания анализа. Сохраняется только отчёт,
-        и только если вы это разрешите.
-      </p>
-      ${consentToggle('analysis', 'Разрешить анализ звонков (обязательно)')}
-      ${consentToggle('storage', 'Сохранять отчёты в моём аккаунте')}
-      <button class="btn" data-action="navigate" data-value="home" ${state.consent.analysis ? '' : 'disabled'}>
-        Продолжить
-      </button>
-    </div>`,
+  consent: () =>
+    page({
+      title: 'Прежде чем начать',
+      content: `
+        <p class="lead">VeriTalk ищет в тексте разговора признаки суицидального риска и подсказывает, куда обратиться.</p>
+        <dl class="facts">
+          <dt>Что анализируется</dt>
+          <dd>Только текст, который вы сами отправите.</dd>
+          <dt>Чьи это слова</dt>
+          <dd>В тексте есть слова другого человека. Отправляйте его, только чтобы помочь.</dd>
+          <dt>Что хранится</dt>
+          <dd>Полный текст не хранится. В сохранённом отчёте остаются уровень, признаки и фразы, на которых они основаны. Отчёт можно удалить.</dd>
+        </dl>
+        ${toggle('analysis', 'Анализировать отправленный текст', 'Без этого согласия анализ не работает')}
+        ${toggle('storage', 'Сохранять отчёты', 'Необязательно. Можно изменить в настройках')}
+        ${button('Продолжить', 'acceptConsent', '', '', state.consent.analysis ? '' : 'disabled')}
+        ${contactsLink()}`,
+    }),
+
+  'sign-in': () =>
+    page({
+      title: 'Вход',
+      backTo: 'consent',
+      content: `
+        <label class="field">Электронная почта<input type="text" value="primer@example.kz" readonly></label>
+        <label class="field">Пароль<input type="text" value="••••••••••" readonly></label>
+        <p class="prototype-only">Это макет: поля заполнены для примера, данные не вводятся.</p>
+        ${button('Войти', 'signIn')}
+        ${button('Создать аккаунт', 'signIn', '', 'plain')}
+        <div class="help-box">
+          <p>Нужна помощь прямо сейчас? Входить не обязательно.</p>
+          ${contactsLink()}
+        </div>`,
+    }),
 
   home: () => {
-    const reportList = state.reports.length
-      ? state.reports
-          .map((report) => reportCard(report, `${modeLabel(report)} · рус. + каз. · ${report.date}`))
-          .join('')
-      : '<p class="muted">Отчётов пока нет.</p>';
-    return `
-      ${topBar('VeriTalk', 'Главная')}
-      <div class="content">
-        <button class="btn" data-action="navigate" data-value="upload">Проверить запись звонка</button>
-        <button class="btn secondary" data-action="navigate" data-value="live">Живой анализ по громкой связи</button>
-        <h4>Отчёты</h4>
-        ${reportList}
-      </div>
-      ${bottomNav()}`;
+    const shared = state.role === 'relative' && sharedReport();
+    return page({
+      title: 'VeriTalk',
+      tabs: true,
+      content: `
+        <section class="hero">
+          <h2>Беспокоитесь о близком?</h2>
+          <p>Отправьте текст разговора. Приложение покажет фразы, на которые стоит обратить внимание.</p>
+          ${button('Проверить разговор', 'navigate', 'text-input')}
+        </section>
+        <section class="help-box">
+          <p>Если человеку угрожает опасность, не ждите результата анализа.</p>
+          <div class="call-row">${callButton('112', 'Экстренная помощь')}${callButton('103', 'Скорая')}</div>
+          ${contactsLink()}
+        </section>
+        <section>
+          <h2>Последние отчёты</h2>
+          ${ownReports().slice(0, 2).map(reportCard).join('') || emptyState('Сохранённых отчётов нет.')}
+        </section>
+        ${
+          shared
+            ? `<section>
+                 <h2>С вами поделились</h2>
+                 <button type="button" class="card" data-action="navigate" data-value="shared-report">
+                   <b>Отчёт от Армана</b><small>${shared.date}</small>
+                 </button>
+               </section>`
+            : ''
+        }`,
+    });
   },
 
-  upload: () => {
-    if (!state.consent.analysis) return consentRequiredScreen();
-    return `
-      ${topBar('Выберите запись', 'UC-2', 'home')}
-      <div class="content">
-        <p class="muted">
-          Запишите звонок в приложении «Телефон» и поделитесь файлом с VeriTalk.
-        </p>
-        <div class="card" data-action="pickRecording">
-          Call_2026-10-19_14-02.m4a<br>
-          <small>0:38 · русский / казахский</small>
+  'consent-required': () =>
+    page({
+      title: 'Нужно согласие',
+      backTo: 'home',
+      content: `
+        <p class="lead">Без вашего согласия приложение не анализирует текст. Ничего не отправлено.</p>
+        ${button('Открыть согласие', 'navigate', 'consent')}
+        ${contactsLink()}`,
+    }),
+
+  analysing: () =>
+    page({
+      title: 'Анализ',
+      content: `
+        <div class="progress">
+          <div class="spinner"></div>
+          <p class="lead" role="status">Ищем признаки в тексте…</p>
+          <p>Если человеку угрожает опасность, не ждите результата и позвоните 112.</p>
         </div>
-        <div class="card" data-action="pickRecording" data-value="fail">
-          Call_2026-10-18_09-15.m4a<br>
-          <small>0:06 · без речи (пример ошибки)</small>
+        ${button('Отменить', 'cancelAnalysis', '', 'plain')}
+        ${contactsLink()}`,
+    }),
+
+  'text-input': () => {
+    const { draft } = state;
+    const examples = Object.entries(EXAMPLES)
+      .map(([id, example]) => `<button type="button" data-action="useExample" data-value="${id}">${example.chip}</button>`)
+      .join('');
+    return page({
+      title: 'Текст разговора',
+      backTo: 'home',
+      content: `
+        ${notice()}
+        ${
+          draft.error
+            ? `<div class="alert" role="alert">
+                 <p><b>Не удалось проанализировать текст.</b> Если человеку может угрожать опасность, не ждите результата и позвоните 112.</p>
+                 <p>Текст слишком короткий: нужны хотя бы две реплики на русском или казахском.</p>
+                 ${contactsLink()}
+               </div>`
+            : ''
+        }
+        ${
+          draft.notExample
+            ? `<div class="alert" role="alert">
+                 <p><b>Это макет, он не анализирует настоящие тексты.</b> Текст никуда не отправлен. Выберите один из примеров ниже.</p>
+                 <p>Если вы беспокоитесь о реальном человеке, позвоните специалистам.</p>
+                 ${contactsLink()}
+               </div>`
+            : ''
+        }
+        ${draft.fromApp ? '<p class="info">Текст передан из другого приложения. Проверьте его перед отправкой.</p>' : ''}
+        <div class="prototype-only examples">
+          <p>Примеры для макета, по уровню результата:</p>
+          <div class="chips">${examples}<button type="button" data-action="useExample" data-value="short">Ошибка</button></div>
         </div>
-      </div>`;
+        <label class="field" for="dialogue">Вставьте или введите текст</label>
+        <textarea id="dialogue" rows="6" placeholder="Я: Как ты?&#10;Имя: ...">${escapeHtml(draft.text)}</textarea>
+        <p class="hint">Каждая реплика с новой строки. Полный текст не хранится.</p>
+        <div id="speakers">${speakersList()}</div>
+        ${button('Проверить', 'analyse', '', '', `id="analyse" ${draft.text.trim() ? '' : 'disabled'}`)}`,
+    });
   },
 
-  analysing: () => {
-    const steps = ANALYSIS_STEPS.map((step, i) => {
-      if (i < state.analysisStep) return `<div class="step done">✔ ${step}</div>`;
-      if (i === state.analysisStep) return `<div class="step current">… ${step}</div>`;
-      return `<div class="step">○ ${step}</div>`;
-    }).join('');
-    return `
-      ${topBar('Анализ', 'UC-2')}
-      <div class="content">
-        ${steps}
-        <p class="muted">Аудио удаляется, когда анализ завершён, прерван ошибкой или отменён.</p>
-        <button class="btn secondary" data-action="cancelAnalysis">Отмена</button>
-      </div>`;
-  },
-
-  analysisFailed: () => `
-    ${topBar('Анализ не удался', 'UC-2', 'home')}
-    <div class="content">
-      <h3>Речь не обнаружена</h3>
-      <p>
-        В этой записи не удалось найти речь. Проверьте, что звонок записан
-        со звуком, и попробуйте другой файл.
-      </p>
-      <div class="success">✔ Аудио удалено</div>
-      <button class="btn" data-action="navigate" data-value="upload">Выбрать другую запись</button>
-    </div>`,
-
-  live: () => {
-    if (!state.consent.analysis) return consentRequiredScreen();
-
-    if (!state.live.listening) {
-      return `
-        ${topBar('Живой анализ', 'UC-3', 'home')}
-        <div class="content">
-          <p>
-            Включите громкую связь и держите телефон рядом. VeriTalk слушает
-            через микрофон и обновляет оценку риска по ходу разговора.
-          </p>
-          <p class="muted">Пока приложение слушает, на экране видно уведомление. Аудио не сохраняется.</p>
-          <button class="btn" data-action="startLive">Начать анализ</button>
-        </div>`;
-    }
-
-    const heard = TRANSCRIPT.slice(0, state.live.heard);
-    const score = heard.length ? heard[heard.length - 1].scoreAfter : 0;
-    const utterances =
-      heard
-        .map((segment) => `
-          <div class="utterance">
-            <small>${formatTime(segment.start)}</small> ${highlight(segment)}
-          </div>`)
-        .join('') || '<p class="muted">Ожидание речи…</p>';
-    return `
-      ${topBar('Идёт анализ…', 'UC-3')}
-      <div class="content">
-        ${riskGauge(score)}
-        ${utterances}
-        <p class="muted">Аудио не сохраняется. Буфер удаляется после остановки.</p>
-        <button class="btn danger" data-action="stopLive">Остановить и сохранить отчёт</button>
-      </div>
-      ${state.live.warningVisible ? highRiskWarning(score) : ''}`;
-  },
+  'safe-response': () =>
+    page({
+      title: 'Сначала помощь',
+      content: `
+        <p class="lead"><b>В тексте есть признаки высокого риска. Сначала помощь, потом отчёт.</b></p>
+        <div class="call-row three">
+          ${callButton('112', 'Экстренная помощь')}${callButton('103', 'Скорая')}${callButton('111', 'Поддержка')}
+        </div>
+        <p class="own-situation">${OWN_SITUATION}</p>
+        <h2>Что делать</h2>
+        <ol class="steps">
+          ${FIRST_STEPS.map((step) => `<li><b>${step.title}</b><span>${step.text}</span></li>`).join('')}
+        </ol>
+        ${contactsLink()}
+        ${button('Показать отчёт', 'continueToReport', '', 'plain')}
+        ${button('На главную', 'navigate', 'home', 'plain')}`,
+    }),
 
   report: () => {
     const report = currentReport();
-    const readOnly = state.role === 'family';
     const unsaved = report === state.unsavedReport;
-
-    const segmentsByIndicator = {};
-    report.segments.forEach((segment) => {
-      (segmentsByIndicator[segment.indicator] ||= []).push(segment);
+    const actions = unsaved
+      ? '<p class="hint">Отчёт не сохранён и исчезнет, когда вы его закроете. Чтобы хранить отчёты и делиться ими, включите сохранение в настройках.</p>'
+      : `${button('Поделиться с близким', 'navigate', 'share', 'secondary')}
+         ${button('Удалить отчёт', 'openDialog', 'deleteReport', 'danger')}`;
+    return page({
+      title: 'Отчёт',
+      backTo: 'home',
+      content: `
+        ${notice()}
+        ${levelPanel(report.level)}
+        ${contactsLink()}
+        ${reportBody(report)}
+        <p class="hint">${report.date}. Уровень определён по найденным признакам. Полный текст разговора не хранится.</p>
+        ${actions}`,
     });
-
-    const indicators = Object.entries(segmentsByIndicator)
-      .map(([key, segments]) => {
-        const expanded = state.expandedIndicators[key];
-        const evidence = expanded
-          ? segments
-              .map((segment) => `
-                <div class="evidence">
-                  <i>${formatTime(segment.start)}–${formatTime(segment.end)}</i>${highlight(segment)}
-                </div>`)
-              .join('')
-          : '';
-        return `
-          <div class="indicator">
-            <div class="indicator-head" data-action="toggleIndicator" data-value="${key}">
-              <span>${INDICATORS[key].label}</span>
-              <span>${Math.round(INDICATORS[key].confidence * 100)}% ${expanded ? '▴' : '▾'}</span>
-            </div>
-            ${evidence}
-          </div>`;
-      })
-      .join('');
-
-    const audioDeletedNotice = state.justAnalysed
-      ? `<div class="success">✔ Аудио удалено · ${unsaved ? 'отчёт не сохранён' : 'сохранён только отчёт'}</div>`
-      : '';
-
-    let ownerControls = '';
-    if (!readOnly && unsaved) {
-      ownerControls = `
-        <p class="muted">
-          Этот отчёт показан один раз и не сохраняется. Включите «Сохранять
-          отчёты» в настройках, чтобы хранить отчёты и делиться ими.
-        </p>`;
-    } else if (!readOnly) {
-      ownerControls = `
-        <button class="btn secondary" data-action="navigate" data-value="share">Поделиться с родственником</button>
-        <button class="btn danger" data-action="askDelete" data-value="one">Удалить этот отчёт</button>`;
-    }
-
-    const deleteDialog =
-      state.pendingDelete === 'one'
-        ? confirmDialog(
-            'Удалить этот отчёт?',
-            'Отчёт, его индикаторы, доказательства и доступы будут удалены. Это нельзя отменить.',
-          )
-        : '';
-
-    return `
-      ${topBar(readOnly ? 'Общий отчёт' : 'Отчёт о риске', readOnly ? 'UC-8' : 'UC-5', readOnly ? 'sharedWithMe' : 'home')}
-      <div class="content">
-        ${audioDeletedNotice}
-        ${riskGauge(report.score)}
-        <p class="muted" style="text-align:center">
-          ${modeLabel(report)} · рус. + каз. · ${report.date}${unsaved ? ' · не сохранён' : ''}
-        </p>
-        ${indicators}
-        <p class="muted">Это только рекомендация. VeriTalk никогда не блокирует и не завершает звонки.</p>
-        ${ownerControls}
-      </div>
-      ${deleteDialog}`;
   },
+
+  'crisis-contacts': () => {
+    const backTo = !TABS.some((tab) => tab.screen === state.previous) && state.previous;
+    return page({
+      title: 'Кризисные контакты',
+      backTo,
+      tabs: state.signedIn,
+      content: `
+        <p>Доступны без входа, без согласия и без интернета.</p>
+        <section>
+          <h2>Опасность прямо сейчас</h2>
+          ${EMERGENCY_CONTACTS.map(
+            (contact) => `
+              <div class="contact">
+                <div><b>${contact.name}</b><small>${contact.note}</small></div>
+                ${callButton(contact.number, 'Позвонить')}
+              </div>`,
+          ).join('')}
+        </section>
+        <section>
+          <h2>Поддержка</h2>
+          ${SUPPORT_CONTACTS.map(
+            (contact) => `
+              <div class="contact stacked">
+                <div><b>${contact.name}</b><small>${contact.note}</small></div>
+                <div class="numbers">
+                  ${contact.numbers.map((number) => button(number, 'askCall', number, 'secondary', `aria-label="Позвонить ${number}"`)).join('')}
+                </div>
+              </div>`,
+          ).join('')}
+        </section>
+        <p class="hint">Номера сверены с официальными сайтами 23 декабря 2026 года. Приложение никому не звонит само.</p>`,
+    });
+  },
+
+  history: () =>
+    page({
+      title: 'История',
+      tabs: true,
+      content: `
+        <p>Здесь хранятся отчёты, а не разговоры. Любой отчёт можно удалить.</p>
+        ${
+          ownReports().map(reportCard).join('') ||
+          emptyState(
+            state.consent.storage
+              ? 'Сохранённых отчётов нет.'
+              : 'Сохранённых отчётов нет. Сохранение можно включить в настройках.',
+          )
+        }`,
+    }),
 
   share: () => {
-    const sharedWith =
-      currentReport()
-        .sharedWith.map((name, index) => `
-          <div class="toggle-row">
-            <span>${name}</span>
-            <button data-action="revokeShare" data-value="${index}">Отозвать</button>
-          </div>`)
-        .join('') || '<p class="muted">Пока ни у кого.</p>';
-    return `
-      ${topBar('Поделиться отчётом', 'UC-7', 'report')}
-      <div class="content">
-        <p>Родственник увидит оценку, индикаторы и доказательства. Аудио он не получает.</p>
-        <input type="text" id="share-with" placeholder="Аккаунт родственника">
-        <button class="btn" data-action="addShare">Поделиться</button>
-        <h4>Доступ есть у</h4>
-        ${sharedWith}
-      </div>`;
+    const report = currentReport();
+    const nameOf = (id) => RELATIVES.find((relative) => relative.id === id);
+    const available = RELATIVES.filter((relative) => !report.sharedWith.includes(relative.id));
+    const recipient = available.find((relative) => relative.id === state.recipient);
+    return page({
+      title: 'Поделиться с близким',
+      backTo: 'report',
+      content: `
+        <p>В отчёте есть слова другого человека. Делитесь только с тем, кто может ему помочь.</p>
+        ${
+          report.sharedWith.length
+            ? `<section>
+                 <h2>Уже видят отчёт</h2>
+                 ${report.sharedWith
+                   .map(
+                     (id) => `
+                       <div class="row"><span>${nameOf(id).name}, ${nameOf(id).relation}</span>
+                       <button type="button" class="link" data-action="revoke" data-value="${id}">Закрыть доступ</button></div>`,
+                   )
+                   .join('')}
+               </section>`
+            : ''
+        }
+        ${
+          available.length
+            ? `<fieldset>
+                 <legend>Кому отправить</legend>
+                 ${available
+                   .map(
+                     (relative) => `
+                       <label class="row"><span>${relative.name}, ${relative.relation}</span>
+                       <input type="radio" name="recipient" id="recipient-${relative.id}" value="${relative.id}" ${relative === recipient ? 'checked' : ''}></label>`,
+                   )
+                   .join('')}
+               </fieldset>`
+            : ''
+        }
+        <section class="preview">
+          <h2>Что увидит близкий</h2>
+          ${notice()}
+          ${levelPanel(report.level)}
+          ${reportBody(report)}
+          <p class="hint">Близкий также увидит кризисные контакты. Полный текст разговора не отправляется.</p>
+        </section>
+        ${available.length ? button(recipient ? `Отправить: ${recipient.name}` : 'Выберите получателя', 'share', '', '', recipient ? '' : 'disabled') : ''}`,
+    });
   },
 
-  settings: () => `
-    ${topBar('Настройки', 'UC-1 · UC-6')}
-    <div class="content">
-      <h4>Согласие</h4>
-      ${consentToggle('analysis', 'Анализ звонков')}
-      ${consentToggle('storage', 'Сохранять отчёты')}
-      <h4>Ваши данные</h4>
-      <button class="btn danger" data-action="askDelete">Удалить все отчёты и личные данные</button>
-    </div>
-    ${bottomNav()}
-    ${
-      state.pendingDelete === 'all'
-        ? confirmDialog(
-            'Удалить всё?',
-            'Отчёты, индикаторы, доказательства и доступы будут удалены. Это нельзя отменить.',
-          )
-        : ''
-    }`,
-
-  sharedWithMe: () => {
-    const shared = state.reports.filter((report) => report.sharedWith.length);
-    const list =
-      shared
-        .map((report) => reportCard(report, `От вашего родственника · ${report.date}`))
-        .join('') ||
-      '<p class="muted">С вами пока ничем не поделились. Возможно, владелец отозвал доступ.</p>';
-    return `
-      ${topBar('Общие отчёты', 'UC-8')}
-      <div class="content">${list}</div>`;
+  'shared-report': () => {
+    const report = sharedReport();
+    if (!report) {
+      return page({
+        title: 'Отчёт от близкого',
+        backTo: 'home',
+        content: `${emptyState('Доступных отчётов нет. Возможно, доступ закрыли.')}${contactsLink()}`,
+      });
+    }
+    return page({
+      title: 'Отчёт от близкого',
+      backTo: 'home',
+      content: `
+        ${notice()}
+        <p><b>Арман</b> поделился с вами отчётом о разговоре. ${report.date}.</p>
+        ${levelPanel(report.level)}
+        ${contactsLink()}
+        ${reportBody(report)}
+        <p class="hint">Поговорите с Арманом о том, как вместе поддержать человека. Отчёт доступен только для просмотра, Арман может закрыть доступ.</p>`,
+    });
   },
+
+  settings: () =>
+    page({
+      title: 'Настройки',
+      tabs: true,
+      content: `
+        <section>
+          <h2>Согласие</h2>
+          ${toggle('analysis', 'Анализировать отправленный текст', 'Если выключить, новый анализ невозможен')}
+          ${toggle('storage', 'Сохранять отчёты', 'Если выключить, новые отчёты не сохраняются')}
+          ${button('Прочитать условия', 'navigate', 'consent', 'plain')}
+        </section>
+        <section>
+          <h2>Язык</h2>
+          <div class="row"><span>Русский</span><span class="muted">Выбран</span></div>
+          <div class="row muted"><span>Қазақша</span><span>В этом макете нет</span></div>
+        </section>
+        <section>
+          <h2>Уведомления</h2>
+          <p>В уведомлениях нет темы разговора, уровня и имён. Например: «В VeriTalk есть обновление».</p>
+        </section>
+        <section>
+          <h2>Чего приложение не делает</h2>
+          <p>Не читает ваши переписки, не следит за другими людьми и никому не пишет и не звонит само.</p>
+        </section>
+        <section>
+          <h2>Данные</h2>
+          ${button('Удалить все отчёты', 'openDialog', 'deleteAll', 'danger', ownReports().length ? '' : 'disabled')}
+          ${button('Удалить аккаунт', 'openDialog', 'deleteAccount', 'danger')}
+          ${button('Выйти', 'signOut', '', 'plain')}
+        </section>`,
+    }),
 };
 
-function sidebar() {
-  const roleButton = (role, label) => `
-    <button class="${state.role === role ? 'on' : ''}" data-action="switchRole" data-value="${role}">
-      ${label}
-    </button>`;
-  const shortcuts = USE_CASES.map(
-    (useCase) => `
-      <button data-action="jumpTo" data-value="${useCase.id}">
-        <b>${useCase.id}</b> ${useCase.title}
-      </button>`,
-  ).join('');
+function speakersList() {
+  const lines = parseLines(state.draft.text, state.draft.speakers);
+  if (!lines.length) return '';
   return `
-    <h1>Прототип VeriTalk</h1>
-    <p>
-      Кликабельный макет ключевых сценариев из docs/07-architecture.md.
-      Все данные условные. Начните с UC-1.
-    </p>
-    <div class="role">
-      ${roleButton('user', 'Пользователь')}
-      ${roleButton('family', 'Родственник')}
-    </div>
-    ${shortcuts}
-    <button data-action="reset">Сбросить прототип</button>`;
+    <h2>Кто говорит</h2>
+    ${lines
+      .map(
+        (line, index) => `
+          <div class="utterance ${line.speaker || 'unmarked'}">
+            <p>${escapeHtml(line.text)}</p>
+            <div class="speaker" role="group" aria-label="Реплика ${index + 1}">
+              <button type="button" id="me-${index}" data-action="markMe" data-value="${index}" aria-pressed="${line.speaker === 'me'}">Я</button>
+              <button type="button" id="other-${index}" data-action="markOther" data-value="${index}" aria-pressed="${line.speaker === 'other'}">Собеседник</button>
+            </div>
+          </div>`,
+      )
+      .join('')}`;
 }
 
-function currentApiCall() {
-  const blockedByConsent =
-    (state.screen === 'upload' || state.screen === 'live') && !state.consent.analysis;
-  if (blockedByConsent) return API_CALLS.consentRequired;
-  if (state.screen === 'report' && state.role === 'family') return API_CALLS.familyReport;
-  return API_CALLS[state.screen] || '';
+// ---------- Dialogs ----------
+
+const dialogs = {
+  call: ({ number }) => ({
+    title: `Позвонить ${number}?`,
+    text: 'В приложении эта кнопка откроет набор номера. Звонок начинаете вы.',
+    confirm: `<a class="btn" href="tel:${number.replace(/[^+\d]/g, '')}">Открыть набор номера</a>`,
+  }),
+  deleteReport: () => ({
+    title: 'Удалить отчёт?',
+    text: 'Отчёт исчезнет и у близких, с которыми вы им поделились. Отменить это нельзя.',
+    confirm: button('Удалить отчёт', 'deleteReport', '', 'danger filled'),
+  }),
+  deleteAll: () => ({
+    title: 'Удалить все отчёты?',
+    text: 'Они исчезнут и у близких, с которыми вы ими поделились. Отменить это нельзя.',
+    confirm: button('Удалить все отчёты', 'deleteAll', '', 'danger filled'),
+  }),
+  deleteAccount: () => ({
+    title: 'Удалить аккаунт?',
+    text: 'Аккаунт, согласие и все отчёты будут удалены. Отменить это нельзя.',
+    confirm: button('Удалить аккаунт', 'deleteAccount', '', 'danger filled'),
+  }),
+};
+
+function overlay() {
+  if (!state.dialog) return '';
+  const { title, text, confirm } = dialogs[state.dialog.type](state.dialog);
+  return `
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-text">
+      <h2 id="dialog-title" tabindex="-1">${title}</h2>
+      <p id="dialog-text">${text}</p>
+      ${confirm}
+      ${button('Отмена', 'closeDialog', '', 'plain')}
+    </div>`;
 }
 
-function render() {
-  const toast = state.toastMessage ? `<div class="toast">${state.toastMessage}</div>` : '';
-  document.getElementById('screen').innerHTML = screens[state.screen]() + toast;
-  document.getElementById('api').textContent = currentApiCall();
-  document.getElementById('sidebar').innerHTML = sidebar();
+// ---------- Navigation and safety gates ----------
+
+// Every route goes through here, so no link can skip consent (SR-12)
+// or open a high-level report before the safe-response screen (SR-5).
+function visibleScreen() {
+  const { screen } = state;
+  if (!state.signedIn && !OPEN_WITHOUT_SIGN_IN.includes(screen)) return 'sign-in';
+  if (screen === 'text-input') {
+    if (!state.consent.analysis) return 'consent-required';
+    return state.analysing ? 'analysing' : 'text-input';
+  }
+  if (screen === 'report' || screen === 'share' || screen === 'shared-report') {
+    const report = screen === 'shared-report' ? sharedReport() : currentReport();
+    if (!report && screen !== 'shared-report') return 'history';
+    if (report?.level === 'high' && state.helpSeenFor !== report.id) {
+      state.helpLeadsTo = screen;
+      return 'safe-response';
+    }
+  }
+  return screen;
 }
 
-function showToast(message) {
-  state.toastMessage = message;
-  render();
-  setTimeout(() => {
-    state.toastMessage = '';
-    render();
-  }, 1800);
+function render({ newScreen = false } = {}) {
+  const focusedId = document.activeElement?.id;
+  const shown = visibleScreen();
+  const container = document.getElementById('screen');
+  const scrollTop = container.querySelector('.content')?.scrollTop || 0;
+
+  container.innerHTML = screens[shown]();
+  container.inert = Boolean(state.dialog);
+  document.getElementById('overlay').innerHTML = overlay();
+  document.getElementById('sidebar').innerHTML = sidebar(shown);
+  document.getElementById('notes').innerHTML = notes(shown);
+
+  if (!newScreen) container.querySelector('.content').scrollTop = scrollTop;
+  const focusTarget = state.dialog
+    ? document.getElementById('dialog-title')
+    : (!newScreen && focusedId && document.getElementById(focusedId)) || container.querySelector('h1');
+  focusTarget.focus({ preventScroll: true });
 }
 
 function navigate(screen) {
-  clearInterval(liveTimer);
-  state.runId++;
+  clearTimeout(analysisTimer);
+  state.analysing = false;
+  state.dialog = null;
+  if (screen !== state.screen) state.previous = state.screen;
+  // Leaving a report means the help screen opens again next time.
+  if (!['report', 'share', 'shared-report', 'crisis-contacts'].includes(screen)) {
+    state.helpSeenFor = null;
+    state.unsavedReport = null;
+  }
   state.screen = screen;
-  state.justAnalysed = false;
-  state.pendingDelete = null;
-  render();
+  if (location.hash !== `#${screen}`) history.pushState(null, '', `#${screen}`);
+  render({ newScreen: true });
 }
 
-function finishAnalysis(mode) {
-  const report = createReport(mode, Date.now());
-  if (state.consent.storage) {
-    state.reports.unshift(report);
-    state.unsavedReport = null;
-  } else {
-    state.unsavedReport = report;
-  }
-  state.currentReportId = report.id;
-  state.screen = 'report';
-  state.expandedIndicators = {};
-  state.justAnalysed = true;
-  render();
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toastTimer = setTimeout(() => (toast.textContent = ''), 2500);
+}
+
+function openExample(id) {
+  const report = createReport(id, '', [], state.draft.speakers);
+  if (state.consent.storage) state.reports.unshift(report);
+  else state.unsavedReport = report;
+  state.reportId = report.id;
+  state.draft = emptyDraft();
+  state.role = 'user';
+  state.helpSeenFor = null;
+  navigate('report');
 }
 
 const actions = {
-  navigate: (screen) => navigate(screen),
+  navigate,
 
-  openReport: (id) => {
-    state.currentReportId = Number(id);
-    navigate('report');
+  acceptConsent: () => {
+    if (!state.signedIn) navigate('sign-in');
+    else navigate(state.previous === 'text-input' ? 'text-input' : 'home');
   },
 
-  toggleIndicator: (key) => {
-    state.expandedIndicators[key] = !state.expandedIndicators[key];
+  signIn: () => {
+    state.signedIn = true;
+    navigate('home');
+  },
+
+  signOut: () => {
+    state.signedIn = false;
+    navigate('sign-in');
+  },
+
+  useExample: (id) => {
+    state.draft = { ...emptyDraft(), text: id === 'short' ? TOO_SHORT_EXAMPLE : EXAMPLES[id].lines.join('\n') };
     render();
   },
 
-  pickRecording: (variant) => {
-    state.screen = 'analysing';
-    state.analysisStep = 0;
-    const run = ++state.runId;
+  markMe: (index) => {
+    state.draft.speakers[index] = 'me';
     render();
-    const nextStep = () => {
-      if (state.runId !== run) return;
-      state.analysisStep++;
-      if (variant === 'fail' && state.analysisStep === 2) return navigate('analysisFailed');
-      if (state.analysisStep >= ANALYSIS_STEPS.length) return finishAnalysis('recording');
+  },
+
+  markOther: (index) => {
+    state.draft.speakers[index] = 'other';
+    render();
+  },
+
+  analyse: () => {
+    const { draft } = state;
+    const example = findExample(draft.text);
+    draft.error = parseLines(draft.text).length < MIN_LINES;
+    draft.notExample = !draft.error && !example;
+    if (!example) {
       render();
-      setTimeout(nextStep, 700);
-    };
-    setTimeout(nextStep, 700);
+      document.querySelector('.content').scrollTop = 0;
+      return;
+    }
+    state.analysing = true;
+    render({ newScreen: true });
+    analysisTimer = setTimeout(() => openExample(example), ANALYSIS_TIME_MS);
   },
 
   cancelAnalysis: () => {
-    navigate('home');
-    showToast('Анализ отменён · ✔ аудио удалено');
+    clearTimeout(analysisTimer);
+    state.analysing = false;
+    render({ newScreen: true });
+    showToast('Анализ отменён');
   },
 
-  startLive: () => {
-    state.live = { ...idleLiveSession(), listening: true };
-    const run = ++state.runId;
+  openReport: (id) => {
+    state.reportId = id;
+    state.recipient = null;
+    navigate('report');
+  },
+
+  continueToReport: () => {
+    const target = state.helpLeadsTo;
+    state.helpSeenFor = (target === 'shared-report' ? sharedReport() : currentReport()).id;
+    navigate(target);
+  },
+
+  share: () => {
+    const relative = RELATIVES.find((item) => item.id === state.recipient);
+    currentReport().sharedWith.push(relative.id);
+    state.recipient = null;
     render();
-    clearInterval(liveTimer);
-    liveTimer = setInterval(() => {
-      if (state.runId !== run || state.live.heard >= TRANSCRIPT.length) {
-        clearInterval(liveTimer);
-        return;
-      }
-      state.live.heard++;
-      const latest = TRANSCRIPT[state.live.heard - 1];
-      if (latest.scoreAfter >= WARNING_THRESHOLD && !state.live.warned) {
-        state.live.warned = true;
-        state.live.warningVisible = true;
-      }
-      render();
-    }, 1500);
+    showToast(`Отчёт отправлен: ${relative.name}`);
   },
 
-  dismissWarning: () => {
-    state.live.warningVisible = false;
+  revoke: (id) => {
+    const report = currentReport();
+    report.sharedWith = report.sharedWith.filter((item) => item !== id);
     render();
+    showToast('Доступ закрыт');
   },
 
-  stopLive: () => {
-    clearInterval(liveTimer);
-    state.runId++;
-    finishAnalysis('live');
-  },
-
-  addShare: () => {
-    const name = document.getElementById('share-with').value.trim() || 'Родственник';
-    currentReport().sharedWith.push(name);
+  askCall: (number) => {
+    state.dialog = { type: 'call', number };
     render();
   },
 
-  revokeShare: (index) => {
-    currentReport().sharedWith.splice(Number(index), 1);
+  openDialog: (type) => {
+    state.dialog = { type };
     render();
   },
 
-  askDelete: (scope) => {
-    state.pendingDelete = scope || 'all';
+  closeDialog: () => {
+    state.dialog = null;
     render();
   },
 
-  cancelDelete: () => {
-    state.pendingDelete = null;
-    render();
+  deleteReport: () => {
+    state.reports = state.reports.filter((report) => report.id !== state.reportId);
+    navigate('history');
+    showToast('Отчёт удалён');
   },
 
-  confirmDelete: () => {
-    if (state.pendingDelete === 'one') {
-      state.reports = state.reports.filter((report) => report.id !== state.currentReportId);
-      navigate('home');
-      showToast('Отчёт удалён');
-    } else {
-      state.reports = [];
-      state.unsavedReport = null;
-      state.pendingDelete = null;
-      showToast('Все отчёты и личные данные удалены');
-    }
+  deleteAll: () => {
+    state.reports = [];
+    navigate('settings');
+    showToast('Все отчёты удалены');
   },
 
-  switchRole: (role) => {
-    state.role = role;
-    navigate(role === 'family' ? 'sharedWithMe' : 'home');
+  deleteAccount: () => {
+    resetState();
+    state.reports = [];
+    navigate('consent');
+    showToast('Аккаунт удалён');
   },
 
   reset: () => {
     resetState();
-    render();
+    navigate('consent');
   },
 
-  jumpTo: (id) => {
-    const useCase = USE_CASES.find((uc) => uc.id === id);
-    state.live = idleLiveSession();
-    if (!state.reports.length && (id === 'UC-5' || id === 'UC-7')) {
-      state.reports = [createReport('recording', 1)];
+  // The side list opens a screen directly. It signs in but never gives consent.
+  jump: (screen) => {
+    closeMenu();
+    if (screen !== 'consent' && screen !== 'sign-in') state.signedIn = true;
+    state.role = screen === 'shared-report' ? 'relative' : 'user';
+    state.screen = null;
+    state.helpSeenFor = null;
+    if (screen === 'safe-response') return actions.showState('high');
+    if (screen === 'report' || screen === 'share') {
+      state.reportId = 'moderate-0';
+      if (!currentReport()) state.reports.unshift(createReport('moderate', '22 декабря, 19:40', ['aigerim']));
     }
-    if (state.reports.length) state.currentReportId = state.reports[0].id;
-    state.role = useCase.role;
-    navigate(useCase.screen);
+    navigate(screen);
+  },
+
+  showState: (id) => {
+    closeMenu();
+    state.signedIn = true;
+    state.role = 'user';
+    if (id === 'high' || id === 'none') {
+      state.reportId = `${id}-0`;
+      if (!currentReport()) state.reports.unshift(createReport(id, id === 'high' ? '20 декабря, 23:05' : '12 декабря, 20:30'));
+      state.helpSeenFor = null;
+      return navigate('report');
+    }
+    state.consent.analysis = id !== 'no-consent';
+    state.draft = emptyDraft();
+    if (id === 'error') Object.assign(state.draft, { text: TOO_SHORT_EXAMPLE, error: true });
+    if (id === 'from-app') Object.assign(state.draft, { text: EXAMPLES.moderate.lines.join('\n'), fromApp: true });
+    navigate('text-input');
   },
 };
+
+// ---------- Panels around the phone ----------
+
+function sidebar(shown) {
+  const screenButtons = Object.entries(SCREENS)
+    .map(
+      ([id, screen]) => `
+        <li><button type="button" data-action="jump" data-value="${id}" ${shown === id ? 'aria-current="page"' : ''}>${screen.title}</button></li>`,
+    )
+    .join('');
+  const stateButtons = STATES.map(
+    (item) => `<li><button type="button" data-action="showState" data-value="${item.id}">${item.label}</button></li>`,
+  ).join('');
+  return `
+    <h2>Прототип VeriTalk</h2>
+    <p>Кликабельный макет. Разговоры и имена придуманы, модели внутри нет.</p>
+    <p class="real-help">Нужна реальная помощь? Звоните 112 или 111.</p>
+    <h3>11 экранов</h3>
+    <ol>${screenButtons}</ol>
+    <h3>Состояния</h3>
+    <ul>${stateButtons}</ul>
+    <button type="button" class="reset" data-action="reset">Начать сначала</button>`;
+}
+
+function notes(shown) {
+  const id = { 'consent-required': 'text-input', analysing: 'text-input' }[shown] || shown;
+  const number = Object.keys(SCREENS).indexOf(id) + 1;
+  return `
+    <h2>${number}. ${SCREENS[id].title}</h2>
+    <p>${SCREENS[id].about}</p>
+    <p class="rules">Правила безопасности: ${SCREENS[id].rules.replaceAll('-', '\u2011')}</p>`;
+}
+
+function closeMenu() {
+  document.body.classList.remove('menu-open');
+  document.getElementById('menu-button').setAttribute('aria-expanded', 'false');
+}
+
+// ---------- Events ----------
 
 document.addEventListener('click', (event) => {
   const target = event.target.closest('[data-action]');
   if (target) actions[target.dataset.action](target.dataset.value);
 });
 
+document.addEventListener('input', (event) => {
+  if (event.target.id !== 'dialogue') return;
+  // Only the parts below the text change, so typing keeps the cursor in place.
+  state.draft.text = event.target.value;
+  state.draft.speakers = {};
+  document.getElementById('speakers').innerHTML = speakersList();
+  document.getElementById('analyse').disabled = !state.draft.text.trim();
+});
+
 document.addEventListener('change', (event) => {
-  const key = event.target.dataset.consent;
-  if (key) {
-    state.consent[key] = event.target.checked;
-    render();
-  }
+  const { consent } = event.target.dataset;
+  if (consent) state.consent[consent] = event.target.checked;
+  else if (event.target.name === 'recipient') state.recipient = event.target.value;
+  else return;
+  render();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && state.dialog) actions.closeDialog();
+});
+
+document.getElementById('menu-button').addEventListener('click', (event) => {
+  const open = document.body.classList.toggle('menu-open');
+  event.currentTarget.setAttribute('aria-expanded', String(open));
+});
+
+// A link can open a screen (#report) or a state (#high).
+function openFromAddress() {
+  const id = location.hash.slice(1);
+  if (SCREENS[id]) actions.jump(id);
+  else if (STATES.some((item) => item.id === id)) actions.showState(id);
+  else navigate('consent');
+}
+
+window.addEventListener('popstate', () => {
+  const id = location.hash.slice(1);
+  if (SCREENS[id]) navigate(id);
 });
 
 resetState();
-render();
+openFromAddress();

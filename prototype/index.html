@@ -3,20 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Прототип VeriTalk (VRT-9)</title>
+    <meta name="robots" content="noindex" />
+    <title>Прототип VeriTalk</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <header id="mobile-bar">
+      <span>Прототип VeriTalk</span>
+      <button id="menu-button" type="button" aria-expanded="false" aria-controls="sidebar">Экраны</button>
+    </header>
+
     <aside id="sidebar"></aside>
 
     <main>
       <div class="phone">
-        <div class="status-bar"><span>9:41</span><span>Прототип VeriTalk</span></div>
         <div id="screen"></div>
+        <div id="overlay"></div>
+        <div id="toast" role="status"></div>
       </div>
-      <div id="api"></div>
     </main>
 
+    <aside id="notes"></aside>
+
+    <script src="data.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

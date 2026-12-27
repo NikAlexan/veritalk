@@ -57,21 +57,32 @@ The full proposal is available in [docs/01-proposal.md](docs/01-proposal.md).
 
 ## Current Status
 
-The scope changed after pre-defense 1: the project now covers suicide risk in dialogue text only. The proposal and this README describe the new scope. The other documents and the diagrams still describe the earlier scope and are being updated one by one. The prototype has been rebuilt for the new scope. The Expo mobile client skeleton is in `src/mobile`. The backend skeleton and the `/analyze` endpoint are in review (pull requests #28 and #29).
+The scope changed after pre-defense 1: the project now covers suicide risk in dialogue text only.
+
+- **Server** ([src/server](src/server/README.md)): FastAPI with `GET /health` and `POST /analyze`, PostgreSQL migrations for reports, Docker Compose for local development. `POST /analyze` uses a stub analyzer that finds nothing until the keyword baseline (VRT-43) replaces it.
+- **Mobile client** ([src/mobile](src/mobile/README.md)): Expo app with navigation between the 11 screens. The text input screen sends the dialogue to `POST /analyze` and opens the report, or at the level *high* the safe-response screen first. The other screens are placeholders.
+- **CI:** GitHub Actions runs the server tests and lint, builds the server image and runs the mobile typecheck and tests on every pull request.
+- **Prototype:** rebuilt for the new scope and published with GitHub Pages.
+- **Documents:** the proposal, literature review, technology comparison, architecture with diagrams and the OpenAPI draft, risk register, safety rules and risk taxonomy describe the new scope. The documents listed under "Being updated" below still describe the earlier scope.
 
 ## Project Links
 
 - YouTrack project: <https://veritalk.youtrack.cloud/issues/VRT>
 - [Project proposal](docs/01-proposal.md)
 
+Updated for the new scope:
+
+- [Literature review](docs/03-literature-review.md)
+- [Technology comparison](docs/05-technology-comparison.md)
+- [Architecture description](docs/07-architecture.md), [diagrams](diagrams/) and [OpenAPI draft](api/openapi.yaml)
+- [Project management and risks](docs/09-risks-and-management.md)
+- [Safety rules and crisis contacts](docs/11-safety.md)
+- [Risk taxonomy](docs/12-taxonomy.md)
+- [Clickable prototype](https://nikalexan.github.io/veritalk/prototype/), published with GitHub Pages; it can also be opened locally from `prototype/index.html`
+
 Being updated to the new scope:
 
 - [Evidence of relevance](docs/02-relevance-evidence.md)
-- [Literature review](docs/03-literature-review.md)
 - [Existing system comparison](docs/04-existing-systems.md)
-- [Technology comparison](docs/05-technology-comparison.md)
 - [Requirements specification](docs/06-requirements.md)
-- [Architecture description](docs/07-architecture.md) and [diagrams](diagrams/)
 - [Verification and evaluation plan](docs/08-verification-plan.md)
-- [Project management and risks](docs/09-risks-and-management.md)
-- [Clickable prototype](https://nikalexan.github.io/veritalk/prototype/), published with GitHub Pages; it can also be opened locally from `prototype/index.html`

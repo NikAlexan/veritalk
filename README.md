@@ -46,13 +46,13 @@ The full proposal is available in [docs/01-proposal.md](docs/01-proposal.md).
 
 | Layer | Technology |
 | --- | --- |
-| Mobile client | React Native with TypeScript, Expo |
-| Transport | HTTPS |
+| Mobile client | React Native 0.88 with TypeScript, Expo SDK 58 (Expo Router) |
+| Transport | HTTPS (REST, JSON) |
 | Server API | Python 3.14, FastAPI |
-| Risk model | Fine-tuned XLM-RoBERTa that finds indicators, rules that set the level, served with ONNX Runtime; keyword baseline |
+| Risk model | Fine-tuned XLM-RoBERTa base that finds indicators, rules that set the level, served with ONNX Runtime; keyword baseline |
 | ML tooling | PyTorch, Hugging Face Transformers, MLflow (experiments), DVC (data versioning) |
-| Data augmentation | Self-hosted open-weight LLM (offline only) |
-| Storage | PostgreSQL 18; reports only |
+| Data augmentation | Hosted large language model, offline, synthetic training dialogues only |
+| Storage | PostgreSQL 19; reports only |
 | Deployment | Kubernetes (k3s) with GitHub Actions CI/CD; Docker Compose for local development |
 
 ## Current Status

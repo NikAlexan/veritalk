@@ -1,135 +1,200 @@
 # Technology Comparison
 
-**Project:** VeriTalk — Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence
-**Task:** VRT-6 Technology comparison
-**Date:** Oct. 20, 2026
+**Project:** VeriTalk. Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence
+**Task:** VRT-30 Technology comparison update (replaces VRT-6)
+**Date:** Dec. 27, 2026
+**Status:** Draft. The previous version, for the audio and fraud scope, is kept under the tag [`prob-period-1`](https://github.com/NikAlexan/veritalk/blob/prob-period-1/docs/05-technology-comparison.md).
 
 ## I. Purpose and Method
 
-This document records the key technical decisions, consistent with the individual work plans approved by the supervisor, for the VeriTalk prototype. For each decision, two or three realistic alternatives are compared against project requirements, and one is chosen. Choices are justified by the requirements below, not by team preference.
+This document records the key technical decisions for the VeriTalk prototype after the scope change: the application takes the text of a dialogue, finds signs of suicide risk, shows the evidence and guides the user to crisis help. For each decision, two to five realistic alternatives are compared against the requirements, and one is chosen. Choices are justified by the requirements, not by team preference.
 
-The driving requirements are taken from the proposal (`docs/01-proposal.md`) and the existing system comparison (`docs/04-existing-systems.md`):
+The drivers are taken from the proposal, version 2 ([01-proposal.md](01-proposal.md), VRT-24), the requirements ([06-requirements.md](06-requirements.md), VRT-27), the data plan ([13-data-plan.md](13-data-plan.md), VRT-31) and the supervisor's comments ([10-supervisor-feedback.md](10-supervisor-feedback.md), VRT-23):
 
 | ID | Driver | Source |
 | --- | --- | --- |
-| D1 | Russian and Kazakh speech, including Kazakh–Russian code-switching | Proposal O2, Scope; Gap 1 |
-| D2 | Privacy by design: audio is deleted after analysis and is not sent to third parties | Proposal Scope, Assumption 1 |
-| D3 | Explainable output: risk score 0–100, detected indicators, supporting transcript segments | Proposal O3; Gap 3 |
-| D4 | Two modes: complete recording and near real-time streaming via speakerphone | Proposal O4; Gap 4 |
-| D5 | Device- and operator-independent access on Android, the platform targeted by the project (any Android phone, any operator) | Gap 2; supervisor-approved role plans |
-| D6 | Measurable quality against a keyword baseline with scarce labelled data | Proposal O1, O3, O6 |
-| D7 | Delivery by a three-person student team within one academic year, at near-zero cost | Project constraints |
+| D1 | Russian, Kazakh and mixed dialogues in one conversation; quality is measured for each language separately | FR-13, MR-2, F12, C-5 |
+| D2 | Explainable result: every finding has a type from the taxonomy and a supporting phrase copied word for word; deterministic rules set one of four levels; no score or probability is shown | FR-9, FR-10, FR-11, MR-6, RD-4 |
+| D3 | Privacy: analysis runs on servers controlled by the project; no dialogue text goes to a third party; the full text is not stored | C-6, NFR-7, NFR-10, FR-15, FR-17 |
+| D4 | Text is the only input; an Android client (Android 10 or newer) receives shared text, opens crisis contacts offline, opens the dialler and requests no sensitive permissions | C-2, FR-26, FR-28, FR-33, FR-36, NFR-8, NFR-17, SV-1, SV-3 |
+| D5 | Response time: a text of up to 5,000 characters is analysed within 10 s in 95% of cases, with five analyses at the same time | NFR-20 |
+| D6 | Little labelled data: 300 dialogues, at least 100 of them Kazakh or mixed, plus an open Russian dataset of single posts; the model must beat the keyword baseline for each language | MR-1, MR-2, MR-4, MR-7, O1–O3 |
+| D7 | Secure, documented API: TLS 1.2 or newer, token checks on every protected endpoint, an OpenAPI contract with automated tests | NFR-5, NFR-9, O4 |
+| D8 | Delivery by a three-person student team within one academic year, at near-zero cost | Project constraints |
 
-Each alternative is rated against the relevant drivers: ✔ meets, ◐ partially meets, ✘ does not meet. Claims about third-party products reflect public documentation and must be re-checked during implementation (Section IX).
+Each alternative is rated against the relevant drivers: ✔ meets, ◐ partially meets, ✘ does not meet. Claims about third-party products reflect public documentation checked on the date above and must be re-checked during implementation (Section X).
 
-## II. Decision 1: Speech Recognition (ASR)
+### What Changed from the Previous Version
 
-| Criterion | A. Whisper (self-hosted, via faster-whisper) | B. Commercial cloud ASR (e.g., Google Cloud Speech-to-Text) | C. wav2vec 2.0 / XLS-R fine-tuned on Kazakh and Russian (e.g., KSC2) |
+| Previous decision | Now | Reason |
+| --- | --- | --- |
+| Speech recognition (Whisper, wav2vec 2.0 as fallback) | Removed | The application does not record, upload or transcribe audio (C-2, SV-3, decision D1 in the supervisor feedback) |
+| WebSocket streaming of audio | Removed; HTTPS only (Decision 4) | No live audio. Optional analysis while typing, if it is built, uses the same HTTPS endpoint |
+| Native Android in Kotlin | React Native with Expo (Decision 5) | Raw microphone capture and a foreground service during a call were the reasons for Kotlin, and both left the scope |
+| Risk model for fraud indicators with a 0–100 score | XLM-RoBERTa tagger for the suicide-risk taxonomy, with rules that set one of four levels (Decision 1) | New taxonomy (VRT-26); FR-9 forbids a numeric score |
+| Self-hosted open-weight LLM for data augmentation | Hosted large language model, offline, for synthetic training dialogues only (Decision 2) | The data plan (VRT-31, source D-2) uses a hosted model; no user text is ever sent to it |
+| PostgreSQL 18 with temporary audio files | PostgreSQL 19, reports only (Decision 6) | No audio; PostgreSQL 19 is now released and no database exists yet |
+| Kubernetes justified by separate GPU and CPU services | Kubernetes kept, with a new justification (Decision 7) | Production inference needs no GPU now |
+
+## II. Decision 1: Risk Model for Russian and Kazakh Text
+
+The model must find indicators and protective factors in each utterance of a dialogue, attach each one to a word-for-word phrase and leave the level to the rules of the taxonomy (VRT-26, Section V). The decision is made in two steps: the kind of model, then the concrete model.
+
+### A. Kind of Model
+
+| Criterion | A. Fine-tuned multilingual encoder that tags phrases (token classification) | B. Hosted LLM through an API with prompting | C. Self-hosted open-weight instruction LLM (7–9B, quantised) | D. Sentence embeddings with a classifier per utterance |
+| --- | --- | --- | --- | --- |
+| D3 Text stays on project servers | ✔ | ✘ dialogue text is sent to the provider | ✔ | ✔ |
+| D2 Phrase copied word for word | ✔ the tagged span is a substring of the input by construction | ◐ the quoted phrase may be altered or invented [1] and must be checked against the text | ◐ same risk [1] | ◐ marks a whole utterance, not a phrase |
+| D2 Same input gives the same findings | ✔ deterministic inference | ✘ non-deterministic; the provider can change the model | ◐ deterministic only with fixed decoding | ✔ |
+| D5 CPU latency for 5,000 characters | ✔ a base-size encoder on CPU with ONNX Runtime; to be measured | ◐ network round trip and rate limits | ✘ seconds per call even on a GPU; no GPU is planned in production | ✔ |
+| D6 Training with about 300 dialogues | ◐ small data; mitigated by pre-training on the Russian D-3 dataset and synthetic dialogues | ✔ zero-shot | ◐ few-shot; Kazakh quality of small open models is not known | ◐ needs the same labels, gives less detail |
+| D8 Cost | ✔ trains on one GPU | ✘ per-token billing | ◐ GPU memory for inference | ✔ |
+
+**Choice: A.** Only a tagger satisfies D2 and D3 together: every finding is a span of the submitted text, so a report cannot cite a phrase that was not written (FR-11), and the text never leaves the project servers (NFR-10). The level is not predicted by the model. The taxonomy rules compute it from the findings, so the same findings always give the same level (MR-6). Option B is excluded by NFR-10. Option C is excluded by D5 without a production GPU.
+
+### B. Candidate Encoders
+
+All candidates accept at most 512 tokens per input, so a long dialogue is split into windows of whole utterances with overlap (Section X, item 3).
+
+| Criterion | A. XLM-RoBERTa base | B. XLM-RoBERTa large | C. mDeBERTa-v3 base | D. mBERT (base, multilingual, cased) | E. Two monolingual models: ruBERT base + Kaz-RoBERTa |
+| --- | --- | --- | --- | --- | --- |
+| D1 Russian and Kazakh in one model | ✔ CC-100 includes Kazakh (476M tokens) and Russian (23,408M tokens) [2] | ✔ same data [2] | ✔ same CC-100 data as XLM-R [3] | ◐ Kazakh and Russian are included, but only from Wikipedia [4] | ✘ each model covers one language [5], [6]; a mixed dialogue needs both |
+| D1 Evidence on Kazakh classification | ✔ F1 0.81 on Kazakh review polarity [7] | Not reported in [7] | Not reported in [7] | ◐ F1 0.80 on the same task [7] | ◐ Kaz-RoBERTa is trained on Kazakh texts and support dialogues [6]; no comparable result found |
+| D6 Transfer from the Russian D-3 dataset to Kazakh | ✔ shared multilingual representation | ✔ | ✔ | ◐ | ✘ the Kazakh model does not benefit from Russian data |
+| D5 Size and CPU latency | ✔ 270M parameters [2] | ◐ 550M parameters [2], roughly twice the cost per token | ✔ 86M backbone + 190M embedding [3] | ✔ base size | ◐ two models run for a mixed dialogue |
+| Licence | ✔ MIT | ✔ MIT | ✔ MIT [3] | ✔ Apache 2.0 | ✔ Apache 2.0 for both, per the model cards |
+| D8 Effort and consistency with the proposal | ✔ named in objective O3 | ✔ | ◐ another architecture to export and test | ✔ | ✘ two training pipelines, two exports, language routing for every utterance |
+
+**Choice: A, XLM-RoBERTa base, as the production model; B and C are compared on the validation set only.** XLM-R covers both languages in one model, so a mixed dialogue is tagged in one pass (FR-13) and the Russian D-3 data can help the Kazakh results (D6). Its pre-training data contains Kazakh web text, not only Wikipedia, and it gave an F1 equal to the best in a published Kazakh classification task [7]. The base size keeps CPU inference inside the NFR-20 budget. XLM-R large replaces it only if it gives a clear gain on Kazakh or mixed validation dialogues and still meets NFR-20. mDeBERTa-v3 base stays the reserve if XLM-R fails to beat the baseline (MR-2). Option E is rejected because mixed dialogues are common (F12) and two pipelines double the work. Multilingual models were also used for suicide-related texts in other languages [8], but no published model covers Russian or Kazakh dialogues, so the choice must be confirmed on the project corpus.
+
+**Model design.** Each utterance is prefixed with its speaker mark (FR-27). The tagger labels spans for the nine indicators and three protective factors; one phrase may carry more than one type (VRT-26, Section II, rule 6). The level rules run in plain Python and have unit tests for every rule (MR-6). The keyword baseline (MR-1) uses the same taxonomy and the same test set. Model confidence values stay on the server and are used only in the evaluation (RD-4). Each report stores the model and taxonomy versions (MR-5).
+
+## III. Decision 2: Synthetic Training Dialogues
+
+| Criterion | A. Hosted large language model, used offline | B. Self-hosted open-weight LLM | C. Written by people only |
 | --- | --- | --- | --- |
-| D1 Russian + Kazakh | ✔ one multilingual model covers both | ◐ both languages offered, but code-switching within one stream requires a fixed primary language | ◐ strong after fine-tuning; needs separate training per language or a joint model |
-| D2 Audio stays on our server | ✔ | ✘ audio is sent to a third-party provider | ✔ |
-| D4 Streaming | ◐ not natively streaming; achievable with VAD-based chunking | ✔ native streaming API | ✔ CTC models stream naturally |
-| D6 Can be adapted / measured | ✔ open weights, fine-tunable, WER measurable | ◐ limited adaptation, measurable | ✔ |
-| D7 Cost and effort | ✔ free, runs on one GPU; CPU int8 fallback | ✘ per-minute billing | ◐ fine-tuning effort and labelled audio required |
+| D6 150 training dialogues, 60 of them Kazakh or mixed (data plan, Table II) | ✔ | ◐ Kazakh quality of small open models is uncertain | ✘ the team cannot write 300 dialogues by hand in time |
+| D3 No user text leaves the project | ✔ the model only receives scenario cards; it is never part of the application | ✔ | ✔ |
+| Test set free of synthetic data (MR-7) | ✔ test and validation cards are never given to the model | ✔ | ✔ |
+| D8 Cost and effort | ◐ small one-time cost; provider terms are checked and recorded | ◐ needs a GPU for generation | ✘ |
 
-**Choice: A — Whisper, served with faster-whisper.** It is the only option that satisfies D1 and D2 together: one model handles both languages and mixed speech, and audio never leaves the project server. The missing native streaming (D4) is handled in the architecture by voice-activity-detection chunking (Decision 4). Option C remains the fallback if measured Kazakh WER (O2) is unacceptable on speakerphone audio; it is evaluated alongside Whisper during the baseline stage. For production, the selected model is exported to an optimised runtime (CTranslate2 for Whisper, ONNX Runtime for wav2vec 2.0) to meet the latency budget.
-
-## III. Decision 2: Risk Assessment Model
-
-| Criterion | A. Fine-tuned multilingual encoder (e.g., XLM-RoBERTa) as indicator tagger + scoring | B. Hosted LLM via API with prompting | C. Self-hosted open-weight instruction LLM (7–8B, quantised) |
-| --- | --- | --- | --- |
-| D2 Transcript stays on our server | ✔ | ✘ transcript sent to provider | ✔ |
-| D3 Indicators + evidence segments | ✔ token/sentence-level tagging gives exact supporting segments | ◐ can explain, but evidence may be hallucinated [1] | ◐ same hallucination risk [1] |
-| D4 Latency for re-scoring every segment | ✔ milliseconds per segment | ◐ network round trip, rate limits | ◐ seconds per call on a single GPU |
-| D6 Works with ~300 labelled transcripts, reproducible evaluation | ◐ small data, but augmentable; deterministic | ✔ zero-shot possible, but non-deterministic and model may change | ◐ few-shot; deterministic with fixed seed |
-| D7 Cost | ✔ trains on one GPU | ✘ per-token billing | ◐ needs GPU memory alongside ASR |
-
-**Choice: A as the production model, with C used offline for data augmentation.** A fine-tuned encoder satisfies D2, D3 and D4 directly: each detected indicator is tied to a concrete transcript span, so explanations cannot cite text that was not said. Data scarcity (D6) is the main weakness; it is mitigated by generating additional synthetic scam and legitimate dialogues with the self-hosted LLM (C), which keeps data on our side. The keyword-based baseline required by O3 is implemented separately as a rule list over the same indicator taxonomy. Option B is excluded because it breaks D2.
+**Choice: A, as described in the data plan (source D-2).** The model writes training dialogues from separate scenario cards, outside the application. Every item records the model name and version, the prompt version and the date, and a team member reads every dialogue (data plan, Section II.B). This does not conflict with NFR-10, which concerns user text and reports.
 
 ## IV. Decision 3: Server Platform
 
 | Criterion | A. Python + FastAPI | B. Node.js (NestJS) | C. Go |
 | --- | --- | --- | --- |
-| Integration with ASR and ML (Decisions 1–2) | ✔ same language as faster-whisper, PyTorch, Transformers | ✘ ML must run in a separate Python service | ✘ same as B |
-| D4 WebSocket streaming | ✔ built in (ASGI) | ✔ | ✔ |
-| D7 Team skills and effort | ✔ one language for backend and ML | ◐ two stacks to maintain | ◐ two stacks, less team experience |
-| API documentation for the mobile client | ✔ OpenAPI generated automatically | ◐ via decorators | ◐ via external tools |
+| Integration with the model (Decision 1) | ✔ same language as Transformers, ONNX Runtime and the level rules | ✘ the model needs a separate Python service | ✘ same as B |
+| D7 OpenAPI contract and validation | ✔ OpenAPI generated from typed models; request and response schemas validated | ◐ via decorators | ◐ via external tools |
+| D2 Report schema (one of four levels, no numbers) | ✔ enforced by the response models and tested | ✔ | ✔ |
+| D8 Team skills and effort | ✔ one language for backend and ML | ◐ two stacks | ◐ two stacks, less experience |
 
-**Choice: A — Python with FastAPI.** The ASR and risk model are Python libraries, so a Python server runs them in-process and avoids an extra network hop and a second codebase, which matters for both D4 latency and D7 effort. CPU-heavy inference runs in a worker process pool so that it does not block the asynchronous request loop.
+**Choice: A, Python with FastAPI.** The model and the level rules are Python code, so the server runs them in-process and avoids a second codebase and a network hop (D5, D8). The OpenAPI file for VRT-29 and the contract tests for O4 come from the same typed models. CPU-heavy inference runs in a pool of worker processes so that it does not block the request loop.
 
-## V. Decision 4: Client–Server Communication for Streaming
+## V. Decision 4: Client–Server Communication
 
-| Criterion | A. WebSocket | B. gRPC bidirectional streaming | C. Repeated HTTP uploads of segments |
+| Criterion | A. REST over HTTPS with JSON | B. gRPC | C. GraphQL |
 | --- | --- | --- | --- |
-| D4 Continuous audio up, score updates down | ✔ full duplex on one connection | ✔ | ◐ polling for results, overhead per segment |
-| Mobile support (D5) | ✔ native on Android (OkHttp) | ◐ requires HTTP/2 and code generation; harder behind proxies | ✔ |
-| D7 Simplicity | ✔ | ◐ | ✔ |
+| Fits the use cases (one request per analysis, report, share, deletion) | ✔ | ✔ | ✔ |
+| D7 OpenAPI contract and tests | ✔ native | ◐ a separate contract format | ◐ its own schema language |
+| D4 Mobile support | ✔ `fetch` in React Native | ◐ needs generated code and HTTP/2 support | ◐ needs a client library |
+| D8 Simplicity | ✔ | ◐ | ◐ |
 
-**Choice: A — WebSocket for streaming mode, plain HTTPS (multipart upload) for recording mode.** The client sends 16 kHz mono audio chunks; the server applies voice-activity detection, transcribes completed utterances, re-scores the conversation and pushes an updated `{score, indicators, segments}` message back. Recording mode uses a standard upload endpoint followed by polling or a single result response, which is simpler and sufficient for non-interactive analysis.
+**Choice: A, REST over HTTPS (TLS 1.2 or newer, NFR-5) with JSON.** Every interaction is a single request and response, so a persistent connection brings nothing. The earlier WebSocket channel served live audio, which left the scope. Analysis while typing, if built, sends the same request after the user pauses.
 
 ## VI. Decision 5: Mobile Client
 
-| Criterion | A. Native Android (Kotlin, Jetpack Compose) | B. Flutter | C. React Native |
-| --- | --- | --- | --- |
-| D5 Android, any device and operator | ✔ | ✔ | ✔ |
-| D4 Low-latency raw PCM capture from the microphone (`AudioRecord`) and a long-running foreground service during a call | ✔ direct platform API | ◐ through plugins / platform channels | ◐ through native modules |
-| Access to system integrations (share intent for recordings from the built-in dialer, notifications, permissions) | ✔ direct | ◐ via plugins | ◐ via native modules |
-| D7 Team skills (completed Native Mobile Development course; role defined in supervisor-approved plans) | ✔ | ◐ | ◐ |
+| Criterion | A. React Native with TypeScript and Expo | B. Native Android (Kotlin, Jetpack Compose) | C. Flutter | D. Web application installed as a PWA |
+| --- | --- | --- | --- | --- |
+| SV-1: the client stays mobile, 11 screens | ✔ | ✔ | ✔ | ◐ the supervisor expected a web application, but the team decided to keep a mobile client |
+| D4 Android 10 or newer (NFR-17) | ✔ Expo SDK 58 supports Android 7 and newer [9] | ✔ | ✔ | ◐ depends on the browser |
+| D4 Receive text shared from other apps (FR-28) | ✔ expo-sharing adds the Android intent filter through its config plugin [10]; needs a development build | ✔ direct | ◐ via a plugin | ◐ Web Share Target, only for an installed PWA in some browsers |
+| D4 Crisis contacts offline (FR-33) and dialler (FR-36) | ✔ contacts bundled in the app; `tel:` links open the dialler without a call permission | ✔ | ✔ | ◐ needs a service worker; storage can be cleared by the browser |
+| D4 No sensitive permissions (NFR-8) | ✔ the final manifest is checked; `android.blockedPermissions` removes any permission a library adds | ✔ | ✔ | ✔ |
+| Interface in Russian and Kazakh (FR-22, FR-23) | ✔ | ✔ | ✔ | ✔ |
+| D8 Team skills and existing work | ✔ the Expo spike (VRT-39) is written in TypeScript and already navigates the 11 screens and calls the server | ◐ the earlier reason for Kotlin is gone; more code for the same screens | ◐ Dart is new to the team | ◐ |
 
-**Choice: A — native Android in Kotlin with Jetpack Compose.** Streaming analysis (D4) depends on continuous microphone capture in a foreground service while a speakerphone call is in progress, and on receiving recordings shared from the device dialer; both are platform features that Kotlin accesses directly, whereas the cross-platform options reach them only through an extra bridging layer. The project targets Android, where call recordings are produced by the pre-installed dialer (proposal, Scope), so the main advantage of B and C, a shared iOS build, does not apply. iOS support is out of scope for the prototype.
+**Choice: A, React Native with TypeScript and Expo.** The previous version chose Kotlin because live analysis needed raw microphone capture and a foreground service during a call. Both left the scope (C-2), and every remaining client requirement is ordinary screens, text input, a share intent, local storage and `tel:` links, which Expo provides. TypeScript lets the client use types generated from the OpenAPI file (D7), and the team can build on the VRT-39 spike instead of starting again. Option D does not keep the mobile client agreed in SV-1, and its share and offline behaviour depend on the browser. iOS remains out of scope; React Native would allow it later.
 
 ## VII. Decision 6: Data Storage
 
 | Criterion | A. PostgreSQL | B. MongoDB | C. SQLite |
 | --- | --- | --- | --- |
-| D2 Store reports only, delete audio | ✔ | ✔ | ✔ |
-| Structured reports + flexible indicator lists | ✔ relational tables + JSONB | ✔ | ◐ |
-| Concurrent access from API workers | ✔ | ✔ | ✘ single writer |
-| D7 Familiarity and tooling | ✔ | ◐ | ✔ |
+| D3 Reports only, no dialogue text (NFR-7) | ✔ the schema has no column for the dialogue | ✔ | ✔ |
+| Relations: users, consent versions (FR-2), reports, findings, shares (FR-19) | ✔ foreign keys | ◐ references without constraints | ✔ |
+| D3 Complete deletion (FR-17) | ✔ cascading deletes in one transaction | ◐ manual cleanup of related documents | ✔ |
+| Concurrent writes from API workers (D5) | ✔ | ✔ | ✘ single writer |
+| D8 Familiarity and tooling | ✔ | ◐ | ✔ |
 
-**Choice: A — PostgreSQL.** Reports, users and consents are relational; indicator lists fit in JSONB without a second database. Audio is never written to the database: it is kept in a temporary directory only while a job runs and deleted when the job finishes, which directly implements D2. The annotated corpus (O1) is stored as versioned files outside the production database.
+**Choice: A, PostgreSQL.** Users, consents, reports, findings and shares are relational, and foreign keys with cascading deletes make FR-17 checkable: after a deletion no row remains. The list of findings can also be kept as JSONB if VRT-29 prefers it. The dialogue text is held only in memory during an analysis and never written to the database, logs or temporary files (NFR-7). The annotated corpus is stored as versioned files outside the production database (data plan, Section V).
 
 ## VIII. Decision 7: Deployment and Delivery
 
-| Criterion | A. Kubernetes with CI/CD (GitHub Actions) | B. Docker Compose on a single server | C. Managed PaaS / serverless |
+| Criterion | A. Kubernetes (single-node k3s) with CI/CD in GitHub Actions | B. Docker Compose on a single server | C. Managed PaaS |
 | --- | --- | --- | --- |
-| Separate scaling of API and GPU inference services | ✔ | ✘ one host | ◐ GPU support limited and costly |
-| D2 Data stays on infrastructure the team controls | ✔ | ✔ | ◐ provider-managed |
-| Reproducible delivery and rollback | ✔ declarative manifests, pipeline | ◐ manual | ✔ |
-| D7 Effort | ◐ higher; mitigated by a single-node cluster (e.g., k3s) | ✔ lowest | ◐ |
+| D3 Servers controlled by the project (NFR-10) | ✔ | ✔ | ◐ provider-managed |
+| Model updates and rollback with a recorded version (MR-5) | ✔ rolling update to a tagged image; rollback in one step | ◐ manual | ✔ |
+| D7 TLS and secrets | ✔ ingress with certificates, Kubernetes secrets | ◐ configured by hand | ✔ |
+| D5 Five analyses at once | ✔ more API replicas if needed | ✔ for this load | ✔ |
+| D8 Effort | ◐ higher; reduced by k3s on one node | ✔ lowest | ◐ cost after the free tier |
 
-**Choice: A — Kubernetes (single-node k3s for the prototype) with a GitHub Actions CI/CD pipeline; B is used for local development.** The ASR/risk inference and the API have different resource needs (GPU vs CPU) and must be deployed and scaled separately, which a single Compose host cannot do. Self-hosting keeps audio and transcripts on controlled infrastructure (D2). The same container images run under Docker Compose locally, so developers do not need a cluster.
+**Choice: A, Kubernetes (single-node k3s) with a GitHub Actions pipeline; B for local development.** The previous reason, separate GPU and CPU services, no longer applies: the model runs on CPU inside the API service, and training runs on a GPU outside production. Kubernetes is kept because each model version ships as a tagged image that is rolled out and rolled back in one step, so the model version recorded in each report always matches the running model (MR-5), and because TLS and secrets are declared once (NFR-5). The same images run under Docker Compose locally. If the cluster costs more time than planned, option B on the same server also meets every driver above, and the team can switch without changing the application.
 
 ## IX. Chosen Stack
 
 | Layer | Technology |
 | --- | --- |
-| Mobile client | Native Android: Kotlin 2.4, Jetpack Compose |
-| Transport | HTTPS (recording upload), WebSocket (streaming) |
+| Mobile client | React Native 0.88 with TypeScript, Expo SDK 58 (Expo Router) |
+| Transport | HTTPS (REST, JSON) |
 | Server API | Python 3.14, FastAPI |
-| Speech recognition | Whisper via faster-whisper (CTranslate2), with voice-activity detection; wav2vec 2.0 as evaluated fallback |
-| Risk model | Fine-tuned XLM-RoBERTa indicator tagger + scoring, served with ONNX Runtime; keyword baseline |
+| Risk model | Fine-tuned XLM-RoBERTa base that finds indicators, rules that set the level, served with ONNX Runtime; keyword baseline |
 | ML tooling | PyTorch, Hugging Face Transformers, MLflow (experiments), DVC (data versioning) |
-| Data augmentation | Self-hosted open-weight LLM (offline only) |
-| Storage | PostgreSQL 18; temporary files for audio, deleted after analysis |
+| Data augmentation | Hosted large language model, offline, synthetic training dialogues only |
+| Storage | PostgreSQL 19; reports only |
 | Deployment | Kubernetes (k3s) with GitHub Actions CI/CD; Docker Compose for local development |
 
-### Version policy
+### Version Policy
 
-Versions are the latest stable releases at the time of writing, with one deliberate exception per layer where the newest release is too recent for the dependencies:
+Versions are the latest stable releases on the date of this document, except where the newest release is too recent for the dependencies:
 
-- **Python 3.14**, not 3.15: Python 3.15 was released on Oct. 9, 2026, and binary wheels for the ML stack (PyTorch, CTranslate2, ONNX Runtime) typically lag a new interpreter by several months. 3.14 is current, supported, and covered by these wheels. Migration to 3.15 is planned once the wheels are available.
-- **PostgreSQL 18**, not 19: PostgreSQL 19 is at release-candidate stage (RC1, Oct. 15, 2026; general availability planned for Nov. 19, 2026). The prototype starts on 18 and can be upgraded after 19 is released.
-- **Kotlin 2.4** (2.4.20 at the time of writing), Jetpack Compose via the current Compose BOM.
-- Library versions (FastAPI, Transformers, faster-whisper, ONNX Runtime) are pinned in lock files when the code is created, at their latest stable versions.
+- **Python 3.14**, not 3.15. The current ONNX Runtime release, 1.32.0 of Nov. 13, 2026, publishes wheels for Python 3.11 to 3.14 and none for 3.15 [11]. Migration to 3.15 is planned once the ML wheels are available.
+- **PostgreSQL 19**, released on Nov. 19, 2026 [12]. The previous version chose 18 while 19 was a release candidate. No database exists yet, so the prototype starts on 19.
+- **React Native 0.88, React 19.3, Expo SDK 58**, as in the VRT-39 spike. Expo SDK 58 is the current stable SDK and pins React Native 0.88 [9]. React Native 0.89 and Expo SDK 59, now in beta, are adopted when SDK 59 is stable.
+- Library versions (FastAPI, Transformers, ONNX Runtime, Expo modules) are pinned in lock files when the code is created.
 
 ## X. Risks and Items to Verify
 
-1. **Kazakh WER.** Whisper's Kazakh accuracy may be insufficient on telephone-quality speakerphone audio. Mitigation: measure early on a small test set; fall back to or fine-tune with KSC2-based resources (Decision 1, option C).
-2. **Streaming latency.** Chunked Whisper adds delay per utterance. The latency threshold from the evaluation plan (VRT-10) must be checked on the target GPU; a smaller Whisper model is the fallback.
-3. **GPU memory.** ASR and the risk model must fit on the available GPU together; the augmentation LLM runs offline only, not in production.
-4. **Vendor details** (language coverage of cloud ASR, licence terms of model weights) must be re-checked before the final report.
+1. **Kazakh quality.** Kazakh has far less pre-training data than Russian in XLM-R [2], and the Kazakh test set is small. Mitigation: report F1 for each language with counts (MR-2; data plan, Section IX); compare XLM-R large and mDeBERTa-v3 on the validation set before the test set is used.
+2. **CPU latency.** NFR-20 has not been measured. Mitigation: measure the exported ONNX model on the reference server during VRT-29; reduce the window overlap or use quantised weights if needed.
+3. **Long dialogues.** A text of 10,000 characters (FR-26) exceeds 512 tokens. Windows of whole utterances with overlap must not lose the context of short answers ("Yes" to a direct question, VRT-26, Section VI), and findings from overlapping windows must be merged without duplicates.
+4. **Share intent in Expo.** Receiving shared text needs a development build with the expo-sharing config plugin [10]; Expo Go cannot test it. FR-28 is Should, so a delay does not block the main scope.
+5. **Hosted model for synthetic data.** The provider's terms must be checked and recorded before generation, and the model version recorded per item (data plan, Section II.B).
+6. **New PostgreSQL major release.** Version 19 is new; the latest minor release must be checked before the reference deployment.
+7. **Third-party details** (licences of model weights and datasets, Expo module behaviour) must be re-checked before the final report.
 
 ## References
 
-[1] Z. Shen, K. Wang, Y. Zhang, G. Ngai, and E. Y. Fu, "Combating phone scams with LLM-based detection: Where do we stand?" 2024, *arXiv:2409.11643*.
+[1] Z. Shen, K. Wang, Y. Zhang, G. Ngai, and E. Y. Fu, "Combating phone scams with LLM-based detection: Where do we stand?" 2024, _arXiv:2409.11643_.
+
+[2] A. Conneau _et al._, "Unsupervised cross-lingual representation learning at scale," in _Proc. 58th Annual Meeting of the Association for Computational Linguistics_, 2020, pp. 8440–8451. [Online]. Available: <https://arxiv.org/abs/1911.02116>
+
+[3] Microsoft, "mdeberta-v3-base," _Hugging Face_. Accessed: Dec. 27, 2026. [Online]. Available: <https://huggingface.co/microsoft/mdeberta-v3-base>
+
+[4] Google Research, "Multilingual BERT models," _GitHub_. Accessed: Dec. 27, 2026. [Online]. Available: <https://github.com/google-research/bert/blob/master/multilingual.md>
+
+[5] D. Zmitrovich _et al._, "A family of pretrained transformer language models for Russian," 2023, _arXiv:2309.10931_.
+
+[6] kz-transformers, "Kaz-RoBERTa (base-sized model)," _Hugging Face_. Accessed: Dec. 27, 2026. [Online]. Available: <https://huggingface.co/kz-transformers/kaz-roberta-conversational>
+
+[7] R. Yeshpanov and H. A. Varol, "KazSAnDRA: Kazakh sentiment analysis dataset of reviews and attitudes," in _Proc. 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation (LREC-COLING 2024)_, 2024. [Online]. Available: <https://aclanthology.org/2024.lrec-main.844/>
+
+[8] R. J. Zevallos, A. M. Schoene, and J. E. Ortega, "The first multilingual model for the detection of suicide texts," in _Proc. 2nd Workshop on Scaling Up Multilingual & Multi-Cultural Evaluation (SumEval)_, 2025, pp. 1–11. [Online]. Available: <https://aclanthology.org/2025.sumeval-2.1/>
+
+[9] Expo, "SDK reference, version 58.0.0." Accessed: Dec. 27, 2026. [Online]. Available: <https://docs.expo.dev/versions/v58.0.0/>
+
+[10] Expo, "Sharing," _Expo SDK 58 documentation_. Accessed: Dec. 27, 2026. [Online]. Available: <https://docs.expo.dev/versions/v58.0.0/sdk/sharing/>
+
+[11] Microsoft, "onnxruntime 1.32.0," _PyPI_. Accessed: Dec. 27, 2026. [Online]. Available: <https://pypi.org/project/onnxruntime/>
+
+[12] PostgreSQL Global Development Group, "PostgreSQL 19 released," Nov. 19, 2026. [Online]. Available: <https://www.postgresql.org/about/news/postgresql-19-released-3449/>

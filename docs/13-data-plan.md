@@ -164,6 +164,8 @@ One dialogue is one JSON object in a JSONL file:
 }
 ```
 
+The field `about` is `self` (the speaker), `listener` (the other speaker) or `third` (anyone else); only `self` counts for the level.
+
 A finding can also have three optional fields from the taxonomy: `context` (number of the question that a short answer refers to), `unclear` and `recent` (a past attempt within the last three months).
 
 For synthetic dialogues `source` is `synthetic`, and `generator` holds the model, the prompt version and the date.

@@ -33,7 +33,7 @@ Each alternative is rated against the relevant drivers: ✔ meets, ◐ partially
 | Native Android in Kotlin | React Native with Expo (Decision 5) | Raw microphone capture and a foreground service during a call were the reasons for Kotlin, and both left the scope |
 | Risk model for fraud indicators with a 0–100 score | XLM-RoBERTa tagger for the suicide-risk taxonomy, with rules that set one of four levels (Decision 1) | New taxonomy (VRT-26); FR-9 forbids a numeric score |
 | Self-hosted open-weight LLM for data augmentation | Hosted large language model, offline, for synthetic training dialogues only (Decision 2) | The data plan (VRT-31, source D-2) uses a hosted model; no user text is ever sent to it |
-| PostgreSQL 18 with temporary audio files | PostgreSQL 19, reports only (Decision 6) | No audio; PostgreSQL 19 is now released and no database exists yet |
+| PostgreSQL 18 with temporary audio files | PostgreSQL 18, reports only (Decision 6) | No audio; the version stays at 18, see the version policy |
 | Kubernetes justified by separate GPU and CPU services | Kubernetes kept, with a new justification (Decision 7) | Production inference needs no GPU now |
 
 ## II. Decision 1: Risk Model for Russian and Kazakh Text
@@ -151,15 +151,15 @@ All candidates accept at most 512 tokens per input, so a long dialogue is split 
 | Risk model | Fine-tuned XLM-RoBERTa base that finds indicators, rules that set the level, served with ONNX Runtime; keyword baseline |
 | ML tooling | PyTorch, Hugging Face Transformers, MLflow (experiments), DVC (data versioning) |
 | Data augmentation | Hosted large language model, offline, synthetic training dialogues only |
-| Storage | PostgreSQL 19; reports only |
+| Storage | PostgreSQL 18; reports only |
 | Deployment | Kubernetes (k3s) with GitHub Actions CI/CD; Docker Compose for local development |
 
 ### Version Policy
 
-Versions are the latest stable releases on the date of this document, except where the newest release is too recent for the dependencies:
+Versions are the latest stable releases on the date of this document, except where the newest release is too recent for the dependencies or the code already runs on an earlier one:
 
 - **Python 3.14**, not 3.15. The current ONNX Runtime release, 1.32.0 of Nov. 13, 2026, publishes wheels for Python 3.11 to 3.14 and none for 3.15 [11]. Migration to 3.15 is planned once the ML wheels are available.
-- **PostgreSQL 19**, released on Nov. 19, 2026 [12]. The previous version chose 18 while 19 was a release candidate. No database exists yet, so the prototype starts on 19.
+- **PostgreSQL 18**, not 19. PostgreSQL 19 was released on Nov. 19, 2026 [12], but the server, Docker Compose and CI were set up on 18 (VRT-38). Moving to 19 means changing the image version in `compose.yaml` and the CI workflow and running the migration tests.
 - **React Native 0.88, React 19.3, Expo SDK 58**, as in the VRT-39 spike. Expo SDK 58 is the current stable SDK and pins React Native 0.88 [9]. React Native 0.89 and Expo SDK 59, now in beta, are adopted when SDK 59 is stable.
 - Library versions (FastAPI, Transformers, ONNX Runtime, Expo modules) are pinned in lock files when the code is created.
 

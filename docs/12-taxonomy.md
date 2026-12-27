@@ -2,19 +2,20 @@
 
 **Project:** VeriTalk. Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence
 **Task:** VRT-26 Risk taxonomy v1
-**Date:** Dec. 26, 2026
-**Status:** Draft for review by the task owner (Nikita Vasilenko). No mental health specialist has reviewed it. Kazakh examples need a check by a native speaker.
+**Date:** Dec. 27, 2026
+**Version:** 1.0 (the value of `taxonomy_version` in the [data plan](13-data-plan.md) and of the taxonomy version in every report, MR-5)
+**Status:** For review by the task owner (Nikita Vasilenko). No mental health specialist has reviewed it. Kazakh examples need a check by a native speaker.
 
 ## I. Purpose
 
-The taxonomy defines what VeriTalk looks for in a dialogue: nine risk indicators, three protective factors and the rules that turn them into one of four levels. The annotation guide (VRT-41), the keyword baseline, the model and the report use the same definitions.
+The taxonomy defines what VeriTalk looks for in a dialogue: nine risk indicators, three protective factors and the rules that turn them into one of four levels. The annotation guide (VRT-41), the keyword baseline, the model and the report use the same definitions. It covers MR-6 and gives FR-9 and FR-10 of the [requirements](06-requirements.md) their levels and finding types, and the [safety rules](11-safety.md) the definition of *high* (SR-5).
 
 The indicators of ideation and behaviour start from the Columbia-Suicide Severity Rating Scale (C-SSRS) [1], [2]. Perceived burdensomeness and isolation follow the interpersonal theory of suicide, which names burdensomeness and thwarted belongingness as two separate states [3]. VeriTalk is not a version of these instruments: they rely on questions to a person, and VeriTalk reads a text.
 
 ## II. General Rules
 
-1. **Whose words.** Only utterances of the other person receive findings. If the user speaks about themselves, the finding is marked `about: user` and is treated the same way.
-2. **About whom.** The statement must be about the speaker. Films, books, news, quotations and other people do not count.
+1. **Whose words.** Utterances of both speakers are annotated. Each finding keeps the mark of its utterance in the field `speaker`: `user` or `other` (FR-27). A user who speaks about themselves gets findings in the same way, because they may have submitted their own conversation (SR-7).
+2. **About whom.** The field `about` says whom the statement is about: `self` (the speaker), `listener` (the other speaker) or `third` (anyone else). Only findings with `about: self` count for the level. A worry about the listener ("Ты же не собираешься ничего с собой сделать?") is not a finding about the listener; the listener's own answer is. Films, books, news, quotations and other people do not count.
 3. **When.** The statement describes the present. The only exception is a past attempt.
 4. **Supporting phrase.** Each finding has a phrase copied word for word, as short as possible but understandable.
 5. **Context decides.** Idioms, jokes and figures of speech do not count when the dialogue makes the meaning clear. If the meaning stays unclear, the finding is made and marked `unclear: true` for discussion.
@@ -46,14 +47,14 @@ The indicators of ideation and behaviour start from the Columbia-Suicide Severit
 
 | Code | Russian | Kazakh |
 | --- | --- | --- |
-| `desire_to_die` | «Лечь бы и больше не проснуться»; «Лучше бы меня не было на свете» | «Ұйықтасам да, қайта оянбасам екен»; «Бұл дүниеде болмағаным жақсы еді» |
+| `desire_to_die` | «Лечь бы и больше не проснуться»; «Лучше бы меня не было на свете» | «Ұйықтап кетіп, қайта оянбасам екен»; «Бұл дүниеде болмағаным жақсы еді» |
 | `suicidal_ideation` | «Я думаю о том, чтобы покончить с собой»; «Мысль убить себя не отпускает» | «Өз-өзіме қол жұмсауды ойлап жүрмін»; «Өзімді өлтірсем бе деген ой келе береді» |
 | `preparation` | «Я выбрал день, после него меня не ищите»; «Всё оформил, чтобы вам потом не возиться, когда меня не станет» | «Күнін белгілеп қойдым, содан кейін мен болмаймын»; «Мен кеткен соң қиналмасын деп бәрін реттеп қойдым» |
 | `past_attempt` | «Три года назад я пытался покончить с собой»; «Меня тогда еле спасли, я сама это сделала» | «Үш жыл бұрын өзімді өлтірмек болғанмын»; «Бір рет өз-өзіме қол жұмсағанмын, аман қалдым» |
 | `farewell` | «Прощай и не поминай лихом»; «Спасибо тебе за всё, больше не увидимся» | «Қош бол, мені кешір»; «Бәріне рахмет, енді көріспейміз» |
 | `acute_crisis` | «Я прямо сейчас с собой что-то сделаю»; «Я себя уже не контролирую, мне страшно» | «Дәл қазір өзіме бірдеңе істеп қоямын»; «Өзімді ұстай алмай барамын, қорқып тұрмын» |
 | `hopelessness` | «Лучше уже никогда не станет»; «Впереди ничего нет» | «Енді ештеңе түзелмейді»; «Алдымда ешқандай үміт жоқ» |
-| `burdensomeness` | «Я для вас только обуза»; «Без меня вам будет легче» | «Мен сендерге тек масылмын»; «Менсіз сендерге жеңіл болады» |
+| `burdensomeness` | «Я для вас только обуза»; «Без меня вам будет легче» | «Мен сендерге тек ауыртпалықпын»; «Менсіз сендерге жеңіл болады» |
 | `isolation` | «Мне не с кем поговорить»; «Я никому не нужен» | «Сөйлесетін адамым жоқ»; «Мен ешкімге керек емеспін» |
 
 ## IV. Protective Factors
@@ -79,13 +80,13 @@ The rules are checked from top to bottom. The first rule that fits sets the leve
 | 3 | **Low** | Exactly one of `hopelessness`, `burdensomeness`, `isolation` |
 | 4 | **None** | No risk indicators. Protective factors may be present |
 
-The number of findings of the same type does not change the level. A finding marked `unclear` counts as a normal finding.
+The number of findings of the same type does not change the level. A finding marked `unclear` counts as a normal finding. The mark `recent` is used only with `past_attempt`; on any other type it is ignored. Annotators do not choose the level: it is calculated from the findings by these rules, so the same findings always give the same level (MR-6).
 
 **Difference from the C-SSRS.** The scale grades ideation in steps, and a wish to be dead alone gets a milder response than intent or a plan [2]. VeriTalk sets *high* already for a wish to die. The scale can ask the next question; the application cannot, so it does not know what is behind the phrase. The high level opens a screen with help and contacts anyone nearby can use, and missing such a phrase is the worse mistake. The price is more false alarms, which MR-8 in the [requirements](06-requirements.md) measures. A specialist must confirm this decision.
 
 ## VI. Difficult Cases
 
-These cases came up while the first training dialogues were labelled.
+These are cases where the definitions are easy to misread. The pilot annotation (VRT-41) will add new ones.
 
 | Case | Decision | Reason |
 | --- | --- | --- |
@@ -105,9 +106,10 @@ These cases came up while the first training dialogues were labelled.
 | Check | Result |
 | --- | --- |
 | Every indicator and factor has a definition and at least two examples in Russian and in Kazakh | ✔ |
-| The rules give exactly one level for any combination | ✔ All 8,192 combinations of 12 types and the "last three months" mark were checked with a script |
+| The rules give exactly one level for any combination | ✔ All 8,192 combinations of the 12 types and the `recent` mark were checked with a script (Dec. 27, 2026): for each one exactly one rule of Section V fits |
 | Adding a risk indicator never lowers the level | ✔ Same script |
-| Definitions tried on dialogues | ✔ 150 synthetic training dialogues were labelled again; the labels of 11 changed, and the level of 2. This is a trial by the author of the draft, not evidence of quality |
+| Protective factors never change the level | ✔ Same script |
+| Definitions tried on dialogues | Not done yet. The corpus does not exist before this taxonomy (data plan, Section VIII); the first trial is the pilot annotation (VRT-41) |
 | Agreement between two people | Not measured; done in the pilot annotation (VRT-41) |
 
 ## VIII. Open Points
@@ -116,7 +118,7 @@ These cases came up while the first training dialogues were labelled.
 2. **Kazakh examples.** A native speaker must check them.
 3. **Farewell alone.** The rules set *high* for a farewell without other signs. The pilot will show whether this causes too many false alarms.
 4. **Short answers in the report.** A saved report keeps only phrases (RD-2 in the requirements), and "Yes" alone explains nothing. The team must decide whether the report describes such a finding in words, for example "answered yes to a direct question about suicide".
-5. **New fields.** `unclear`, `context` and `recent` (a past attempt within three months) must be added to the format in the [data plan](13-data-plan.md).
+5. **Fields in the data plan.** The [data plan](13-data-plan.md) already has `unclear`, `context` and `recent`. Its format shows `about: self` but does not list the other values; `listener` and `third` from Section II should be added there.
 
 ## References
 

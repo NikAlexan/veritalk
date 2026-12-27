@@ -1,117 +1,75 @@
 # VeriTalk Prototype
 
-**Task:** VRT-9 UX / prototype
-**Depends on:** VRT-8 ([docs/07-architecture.md](../docs/07-architecture.md))
+**Task:** VRT-28 Prototype: 11 screens, screenshots and link
+**Depends on:** VRT-25 ([docs/11-safety.md](../docs/11-safety.md)), VRT-26 (risk taxonomy, in progress)
 
-A clickable mockup of the key user scenarios. There is no installation and no server: open [`index.html`](index.html) in any browser, keeping it in the same folder as [`style.css`](style.css) and [`app.js`](app.js). All data (transcript, scores, indicators) is illustrative and is not produced by a model.
+A clickable mockup of the application for the text-only, suicide-risk scope. It replaces the VRT-9 prototype, which is kept under the tag [`prob-period-1`](https://github.com/NikAlexan/veritalk/tree/prob-period-1/prototype).
+
+**This is not a working tool.** The dialogues, names and reports are invented and there is no model. If someone enters their own text, the prototype says that it cannot analyse it and shows no level. Nothing is sent or stored. If someone's life is in danger, call 112.
+
+## How to Use
+
+Open [`index.html`](index.html) in a browser. There is nothing to install.
+
+1. For the full flow, start at «Согласие» and follow the buttons in the phone.
+2. On «Текст разговора», choose one of the examples and press «Проверить».
+3. The list on the left opens any screen or state directly. On a phone, the list is behind «Экраны».
+4. The text on the right names the safety rules to check on the current screen.
+
+The address opens a screen directly, for example `index.html#report` or `index.html#high`.
 
 | File | Contents |
 | --- | --- |
-| `index.html` | Page skeleton: sidebar, phone frame, API caption |
-| `style.css` | Layout and components |
-| `app.js` | Sample data, one function per screen, and the actions behind the buttons |
+| `index.html`, `style.css` | Page and styles |
+| `data.js` | Example dialogues, indicators, level texts, crisis contacts |
+| `app.js` | Screens, navigation and actions |
+| `screenshots.mjs` | Saves the PNG files in `screens/` |
 
-## How to use
+## Screens
 
-1. Open `index.html`. The phone on the right is the app; the list on the left jumps to any use case.
-2. For the full flow, start at **UC-1** (consent) and follow the buttons. Analysis is blocked until consent is given, as in the architecture.
-3. Under the phone, a caption shows which API call the current screen corresponds to.
-4. **Пользователь / Родственник** (phone user / family member) switches the role for UC-8. **Сбросить прототип** restores the initial state.
+| # | Screen | Address | Screenshot |
+| --- | --- | --- | --- |
+| 1 | Consent | `#consent` | [01](screens/01-consent.png) |
+| 2 | Sign-in | `#sign-in` | [02](screens/02-sign-in.png) |
+| 3 | Home | `#home` | [03](screens/03-home.png) |
+| 4 | Text input | `#text-input` | [04](screens/04-text-input.png), [error](screens/04b-text-input-error.png) |
+| 5 | Safe response | `#safe-response` | [05](screens/05-safe-response.png) |
+| 6 | Report with highlighted evidence | `#report` | [high](screens/06-report-high.png), [moderate](screens/06b-report-moderate.png), [none](screens/06c-report-none.png) |
+| 7 | Crisis contacts | `#crisis-contacts` | [07](screens/07-crisis-contacts.png) |
+| 8 | History | `#history` | [08](screens/08-history.png) |
+| 9 | Share with a relative | `#share` | [09](screens/09-share.png) |
+| 10 | Relative's view | `#shared-report` | [10](screens/10-shared-report.png) |
+| 11 | Settings | `#settings` | [11](screens/11-settings.png) |
 
-The interface is in Russian (FR-22). Button names below are given as they appear on screen.
+## Use Cases
 
-## Use case coverage
+The use cases get their numbers in the updated requirements (VRT-27).
 
-| Use case | Where in the prototype | API call (illustrative) |
-| --- | --- | --- |
-| UC-1 Manage consent | First screen, and «Настройки» | `PUT /v1/consents` |
-| UC-2 Analyse a recorded call | «Главная» → «Проверить запись звонка» → pick a file → progress → report. The second file shows the failure path («Речь не обнаружена»); «Отмена» stops the analysis | `POST /v1/recordings`, `GET /v1/jobs/{id}` |
-| UC-3 Analyse a live call | «Главная» → «Живой анализ по громкой связи» → «Начать анализ» | `WS /v1/live` |
-| UC-4 Warn about high risk | Live screen: a full-screen red warning with the reason appears once per call when the score reaches the threshold (70 here) | pushed over the WebSocket (`warning: true`) |
-| UC-5 View a risk report | Report screen: score, indicators, tap an indicator to see its evidence with start and end time and the trigger phrase highlighted | `GET /v1/reports/{id}` |
-| UC-6 Delete reports and data | Report → «Удалить этот отчёт», or «Настройки» → «Удалить все отчёты и личные данные» | `DELETE /v1/reports/{id}`, `DELETE /v1/reports` |
-| UC-7 Share a risk report | Report → «Поделиться с родственником» (add and revoke). Only saved reports can be shared | `POST /v1/reports/{id}/shares` |
-| UC-8 View a shared report | Switch role to «Родственник» | `GET /v1/shared-reports`, `GET /v1/shared-reports/{id}` |
+| Use case | Where to see it |
+| --- | --- |
+| Give and withdraw consent | «Согласие», «Настройки»; `#no-consent` shows the blocked analysis |
+| Submit a text and mark who is speaking | «Текст разговора»; `#from-app` shows text passed from another application |
+| Get help at the high level | `#high`: the safe-response screen opens before the report, also from history and for the relative |
+| View a report with evidence | «Отчёт» at each level |
+| Open crisis contacts | «Согласие», «Вход», «Главная», every report |
+| Handle a failed analysis | `#error` |
+| View and delete saved reports | «История», «Отчёт», «Настройки» |
+| Share a report and close access | «Поделиться с близким» |
+| View a shared report | «Отчёт от близкого» |
 
-## Example API data
+## Provisional Content
 
-Endpoint paths are a proposal for discussion with the backend; the architecture document does not fix them yet. Field names follow the data model in Section VII of the architecture document. No audio and no full transcript is stored.
+- **Indicators and levels.** The names come from the VRT-26 task description. The level of each example is set by hand, not calculated. Both change if the taxonomy changes.
+- **Texts for the levels low, moderate and high** were written for this prototype. The safety document fixes only the text for *none*. They need the same specialist review as the safety rules.
+- **Kazakh phrases** in the examples need a check by a native speaker. The interface is in Russian only.
+- **Sign-in** by email and password is an assumption until the API contract is ready (VRT-29).
 
-**Recording upload (UC-2)**
+## Screenshots
 
-```http
-POST /v1/recordings
-Authorization: Bearer <jwt>
-Content-Type: multipart/form-data
+Run `node prototype/screenshots.mjs` from the repository root after changing a screen. It needs Node 22 or later and Chrome. The screenshots show the full length of each screen and leave out the elements that exist only in the prototype.
 
-file=@Call_2026-10-19_14-02.m4a
-```
+## Publishing
 
-```json
-{ "job_id": "j_4821", "status": "queued" }
-```
+The prototype can be published with GitHub Pages: repository Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. The address will be `https://nikalexan.github.io/veritalk/prototype/`.
 
-**Risk report (UC-5)**
-
-```json
-{
-  "id": 1,
-  "mode": "recording",
-  "languages": ["ru", "kk"],
-  "risk_score": 91,
-  "model_version": "prototype",
-  "created_at": "2026-10-19T14:02:00Z",
-  "indicators": [
-    {
-      "type": "request_one_time_code",
-      "confidence": 0.96,
-      "segments": [
-        { "start_ms": 23000, "end_ms": 27000, "text": "Назовите код из SMS, который сейчас придёт." }
-      ]
-    },
-    {
-      "type": "authority_impersonation",
-      "confidence": 0.93,
-      "segments": [
-        { "start_ms": 2000, "end_ms": 6000, "text": "Здравствуйте, это служба безопасности банка." }
-      ]
-    }
-  ]
-}
-```
-
-**Live analysis (UC-3, UC-4)**
-
-Client to server: binary audio chunks over `WS /v1/live`. Server to client, after each completed utterance:
-
-```json
-{
-  "type": "update",
-  "score": 78,
-  "warning": true,
-  "indicators": [
-    {
-      "type": "request_one_time_code",
-      "confidence": 0.96,
-      "segments": [{ "start_ms": 23000, "end_ms": 27000, "text": "Назовите код из SMS, который сейчас придёт." }]
-    }
-  ]
-}
-```
-
-When the user stops, the server sends `{ "type": "final", "report_id": 2 }` and deletes the buffered audio.
-
-## Design decisions
-
-- **Explainability first.** The report shows indicators with confidence, and each one expands to the transcript segments that support it (proposal O3).
-- **Advisory only.** The warning covers the whole screen, states the reason in large text and suggests what to do (FR-8); the app never blocks or ends calls (proposal, Exclusion 2).
-- **Consent gate.** UC-2 and UC-3 are blocked without consent from UC-1, and an unconsented analysis returns `403`.
-- **Privacy visible in the UI.** «Аудио удалено» (audio deleted) is confirmed after every analysis: on the report after a recording or a live call, on the error screen after a failure, and in a message after a cancel (FR-14). Without the «Сохранять отчёты» (save reports) consent the report is shown once, cannot be shared and is not kept (FR-15).
-- **Code-switching.** The sample transcript mixes Russian and Kazakh in one sentence to show the target case.
-
-## Not covered
-
-- Authentication and sign-in screens (a precondition in the architecture, not a user goal).
-- The Kazakh interface (FR-23). The prototype shows the Russian interface (FR-22); the transcript examples mix Russian and Kazakh.
-- The final indicator taxonomy. The indicator names are placeholders until the corpus work defines the taxonomy ([06-requirements.md](../docs/06-requirements.md), Open Point 4).
-- Real model output, real audio capture, and the final visual design. The Android client will use Jetpack Compose, and this mockup only fixes the flow and content.
+Before that, a team member must confirm the Almaty crisis line by phone, because the safety document requires it before the contacts are used outside the team ([Section V.C](../docs/11-safety.md#c-keeping-the-contacts-correct)).

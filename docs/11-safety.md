@@ -13,7 +13,7 @@ If a rule conflicts with another project document, the rule applies until the te
 
 ## II. Safety Rules
 
-The last column says how to check each rule in the prototype ([VRT-28](https://veritalk.youtrack.cloud/issue/VRT-28)). The current prototype shows the earlier scope and does not follow these rules yet.
+The last column says how to check each rule in the prototype ([VRT-28](https://veritalk.youtrack.cloud/issue/VRT-28)). The [prototype](../prototype/) names the rules to check next to each screen.
 
 ### A. What the Result Means
 
@@ -115,7 +115,7 @@ All sources were checked on **Dec. 23, 2026**. Nobody has called the numbers yet
 | Specialist review | Ask the supervisor to help find a psychologist or psychiatrist who can review Sections II to IV |
 | Line 150 and the Astana line | Confirm by phone, then change the status in Section V |
 | Kazakh wording | Check by a native speaker |
-| Prototype | Apply SR-1 to SR-15 in [VRT-28](https://veritalk.youtrack.cloud/issue/VRT-28) |
+| Texts for the levels *low*, *moderate* and *high* | Drafted in the [prototype](../prototype/); include them in the specialist review |
 | Requirements | Trace the safety requirements to these rules in [VRT-27](https://veritalk.youtrack.cloud/issue/VRT-27) |
 | Levels | Define what counts as *high* in the taxonomy, [VRT-26](https://veritalk.youtrack.cloud/issue/VRT-26) |
 

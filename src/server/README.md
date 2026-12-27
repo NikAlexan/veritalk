@@ -34,6 +34,21 @@ curl -X POST http://localhost:8000/analyze -H "Content-Type: application/json" -
 
 For now `POST /analyze` uses a stub that finds nothing (`app/analysis.py`). The keyword baseline (VRT-43) replaces it by implementing the same `Analyzer` interface.
 
+### Keyword baseline
+
+`app/keyword_baseline.py` (VRT-43) implements the `Analyzer` interface with the phrase lists in `app/keyword_lists.py` and the level rules of `docs/12-taxonomy.md`, Section V. To switch it on, change `get_analyzer` in `app/analysis.py`:
+
+```python
+def get_analyzer() -> Analyzer:
+    from app.keyword_baseline import KeywordAnalyzer  # imported here to avoid a circular import
+
+    return KeywordAnalyzer()
+```
+
+`test_stub_analyzer_finds_nothing` then has to expect `keywords-1` instead of `stub-0`.
+
+The baseline finds only the phrases on its lists, so *none* means that no listed phrase was found. It does not understand context. `find(text)` also returns the type of each phrase and the protective factors, which the evaluation needs (MR-1). Phrases from the test set must never be added to the lists.
+
 ## Run without Docker
 
 You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
@@ -79,6 +94,7 @@ Read the generated file before you commit it. The migration test fails if the mo
 | `app/main.py` | Creates the FastAPI application |
 | `app/routes/` | One file per group of endpoints |
 | `app/analysis.py` | Analyzer interface and the stub analyzer |
+| `app/keyword_baseline.py`, `app/keyword_lists.py` | Keyword baseline and its phrases |
 | `app/models.py` | Database tables |
 | `app/config.py` | Settings from environment variables |
 | `migrations/` | Alembic database migrations |

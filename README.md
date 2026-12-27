@@ -44,14 +44,13 @@ The full proposal is available in [docs/01-proposal.md](docs/01-proposal.md).
 
 | Layer | Technology |
 | --- | --- |
-| Mobile client | Native Android: Kotlin 2.4, Jetpack Compose |
-| Transport | HTTPS (recording upload), WebSocket (streaming) |
+| Mobile client | React Native 0.88 with TypeScript, Expo SDK 58 (Expo Router) |
+| Transport | HTTPS (REST, JSON) |
 | Server API | Python 3.14, FastAPI |
-| Speech recognition | Whisper via faster-whisper (CTranslate2), with voice-activity detection; wav2vec 2.0 as evaluated fallback |
-| Risk model | Fine-tuned XLM-RoBERTa indicator tagger + scoring, served with ONNX Runtime; keyword baseline |
+| Risk model | Fine-tuned XLM-RoBERTa base that finds indicators, rules that set the level, served with ONNX Runtime; keyword baseline |
 | ML tooling | PyTorch, Hugging Face Transformers, MLflow (experiments), DVC (data versioning) |
-| Data augmentation | Self-hosted open-weight LLM (offline only) |
-| Storage | PostgreSQL 18; audio kept only in temporary files and deleted after analysis |
+| Data augmentation | Hosted large language model, offline, synthetic training dialogues only |
+| Storage | PostgreSQL 19; reports only |
 | Deployment | Kubernetes (k3s) with GitHub Actions CI/CD; Docker Compose for local development |
 
 The rationale for each choice is given in [docs/05-technology-comparison.md](docs/05-technology-comparison.md).

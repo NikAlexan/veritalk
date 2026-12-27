@@ -132,7 +132,7 @@ The instructions are written in the annotation guide (VRT-41).
 
 ### C. Agreement
 
-Krippendorff's alpha is reported for each indicator, and weighted kappa for the four levels. The target is alpha of at least 0.60 *(P)*. The task is hard: the authors of D-3 report 0.39 to 0.45 in early rounds and 0.54 on their final presuicidal test set, with a different set of labels [1]. If an indicator stays below the target after the pilot, its definition is changed or it is merged with another one together with the owner of the taxonomy.
+Krippendorff's alpha is reported for each indicator, and its ordinal version for the four levels. It is used instead of weighted kappa because the pairs of annotators change. The target is alpha of at least 0.60 *(P)*. The task is hard: the authors of D-3 report 0.39 to 0.45 in early rounds and 0.54 on their final presuicidal test set, with a different set of labels [1]. If an indicator stays below the target after the pilot, its definition is changed or it is merged with another one together with the owner of the taxonomy.
 
 ## V. Storage and Format
 
@@ -228,7 +228,7 @@ YouTrack has a task for the pilot only (VRT-41). The team decided on Dec. 25, 20
 
 ## XI. Open Points
 
-1. **Kazakh.** The language model writes only the training dialogues. The 45 Kazakh and 40 mixed dialogues of the test and validation sets are written by people, and two people who know Kazakh annotate them. The team must name these two people.
+1. **Kazakh.** The language model writes only the training dialogues. The 45 Kazakh and 40 mixed dialogues of the test and validation sets are written by people, and two other people who know Kazakh annotate them. With the author this makes three people. The team must name them.
 2. **Expert.** Ask the supervisor for help, together with the review of the safety rules (VRT-25).
 3. **Language model for D-2.** The [technology comparison](05-technology-comparison.md) names a self-hosted open model, but a hosted model is used. VRT-30 must record the change. No real data is sent to it.
 4. **Licence of D-3.** The MIT licence is stated for the version used in the experiments [2]. Before the full version is used, its licence must be checked separately.

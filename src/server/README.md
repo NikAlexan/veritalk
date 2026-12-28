@@ -54,13 +54,21 @@ uv run ruff format --check .
 uv run pytest
 ```
 
+To check every response the tests get against the API contract in `api/openapi.yaml`, add `--check-contract`:
+
+```bash
+uv run pytest --check-contract
+```
+
+A status code, media type or body that the contract does not describe fails the test that got it, and `tests/test_contract.py` fails when a route of the server is missing from the contract. When you add or change an endpoint, update `api/openapi.yaml` in the same pull request.
+
 `tests/test_migrations.py` needs a throwaway PostgreSQL database and is skipped otherwise. The test drops all tables, so never point it at a database you want to keep:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://veritalk:PASSWORD@localhost:5432/veritalk_test uv run pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of these, including the migration test, on every pull request.
+CI (`.github/workflows/ci.yml`) runs all of these, including the migration test and the contract check, on every pull request.
 
 ## Database
 
@@ -82,4 +90,4 @@ Read the generated file before you commit it. The migration test fails if the mo
 | `app/models.py` | Database tables |
 | `app/config.py` | Settings from environment variables |
 | `migrations/` | Alembic database migrations |
-| `tests/` | pytest tests |
+| `tests/` | pytest tests. `tests/contract.py` checks responses against `api/openapi.yaml` |

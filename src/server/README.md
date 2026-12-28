@@ -19,6 +19,11 @@ Compose starts PostgreSQL, applies the database migrations and starts the API on
 | --- | --- |
 | `GET /health` | Answers `{"status": "ok"}` when the server runs |
 | `POST /analyze` | Takes `{"text": "..."}` and answers with the risk level and the evidence phrases |
+| `POST /reports` | Saves the answer of `POST /analyze` and answers 201 with the saved report |
+| `GET /reports` | Lists the saved reports, newest first, without their phrases |
+| `GET /reports/{id}` | Opens one saved report |
+| `DELETE /reports/{id}` | Deletes one report with its phrases |
+| `DELETE /reports` | Deletes all reports |
 
 Example:
 
@@ -33,6 +38,22 @@ curl -X POST http://localhost:8000/analyze -H "Content-Type: application/json" -
 `risk_level` is one of `none`, `low`, `moderate`, `high`. An empty text or a text longer than 20,000 characters gets 422, and a failed analysis gets 503 with no level. The text of the dialogue is not stored, logged or repeated in error messages.
 
 For now `POST /analyze` uses a stub that finds nothing (`app/analysis.py`). The keyword baseline (VRT-43) replaces it by implementing the same `Analyzer` interface.
+
+### Reports
+
+The `/reports` endpoints are a prototype, like `POST /analyze`: they have no sign-in and no `/v0` prefix. They are replaced by the endpoints of `api/openapi.yaml` once sign-in, consent and `POST /analyses` exist. A report keeps only the level, the evidence phrases (at most 50, each at most 300 characters), the analyzer version and the date, never the text of the dialogue.
+
+Save the answer of `POST /analyze` as it is:
+
+```bash
+curl -X POST http://localhost:8000/reports -H "Content-Type: application/json" -d '{"risk_level": "none", "evidence": [], "model_version": "stub-0"}'
+```
+
+```json
+{ "id": "8c5e2a1f-3f7b-4d0e-9a51-1b2c3d4e5f60", "risk_level": "none", "model_version": "stub-0", "created_at": "2026-12-28T10:15:00Z", "evidence": [] }
+```
+
+`GET /reports` answers `{"items": [...], "next_cursor": ...}`. Each item has `id`, `risk_level`, `model_version` and `created_at`. It takes `limit` (1 to 100, 20 by default) and `cursor`, the `next_cursor` of the previous page; `next_cursor` is `null` on the last page. A delete answers 204. A report that does not exist gets 404 with `{"type": "about:blank", "title": "Not found", "status": 404, "code": "not_found"}` (`application/problem+json`).
 
 ## Run without Docker
 
@@ -54,13 +75,13 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-`tests/test_migrations.py` needs a throwaway PostgreSQL database and is skipped otherwise. The test drops all tables, so never point it at a database you want to keep:
+`tests/test_migrations.py` and `tests/test_reports.py` need a throwaway PostgreSQL database and are skipped otherwise. They drop all tables and delete all reports, so never point them at a database you want to keep:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://veritalk:PASSWORD@localhost:5432/veritalk_test uv run pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of these, including the migration test, on every pull request.
+CI (`.github/workflows/ci.yml`) runs all of these, including the database tests against PostgreSQL 18, on every pull request.
 
 ## Database
 
@@ -80,6 +101,7 @@ Read the generated file before you commit it. The migration test fails if the mo
 | `app/routes/` | One file per group of endpoints |
 | `app/analysis.py` | Analyzer interface and the stub analyzer |
 | `app/models.py` | Database tables |
+| `app/db.py` | Database engine and session, shared with the migrations |
 | `app/config.py` | Settings from environment variables |
 | `migrations/` | Alembic database migrations |
 | `tests/` | pytest tests |

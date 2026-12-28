@@ -108,7 +108,7 @@ The analysis runs inside the request. The target is a result within 10 s for 95%
 
 The contract is [api/openapi.yaml](../api/openapi.yaml) (OpenAPI 3.1, version 0.1.0). It validates with `openapi-spec-validator` and `@redocly/cli lint`. The decisions below answer open point 3 of the requirements.
 
-The server implements only part of the contract so far: `GET /health` and the prototype endpoint `POST /analyze` (VRT-44), which takes the plain text without sign-in, consent or speaker marks and saves nothing. The contract describes it next to `POST /analyses`, which replaces it once sign-in, consent and the indicator model exist. The scenarios below describe `POST /analyses`.
+The server implements only part of the contract so far: `GET /health` and the prototype endpoint `POST /analyze` (VRT-44), which takes the plain text without sign-in, consent or speaker marks and saves nothing. The contract describes it next to `POST /analyses`, which replaces it once sign-in, consent and the indicator model exist. Prototype `/reports` endpoints (VRT-48) save the answer of `POST /analyze` in PostgreSQL, list the saved reports and delete them, also without sign-in and the `/v0` prefix; [src/server/README.md](../src/server/README.md) describes them. The scenarios below describe `POST /analyses` and the `/v0` report endpoints.
 
 | Topic | Decision | Requirements |
 | --- | --- | --- |

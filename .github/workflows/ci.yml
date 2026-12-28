@@ -37,7 +37,10 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest
+      # Every response the tests get is also checked against api/openapi.yaml (tests/contract.py).
+      # A status, media type or body that the contract does not describe, or a route that is
+      # missing from it, fails this step (VRT-49).
+      - run: uv run pytest --check-contract
 
   server-image:
     name: Server Docker image builds

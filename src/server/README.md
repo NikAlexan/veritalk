@@ -139,6 +139,16 @@ DATABASE_URL=postgresql+psycopg://... uv run alembic revision --autogenerate -m 
 
 Read the generated file before you commit it. The migration test fails if the models and the migrations differ.
 
+## API contract check
+
+CI runs pytest with `--check-contract`, which checks every response the tests get against `api/openapi.yaml`:
+
+```bash
+uv run pytest --check-contract
+```
+
+A status code, media type or body that the contract does not describe fails the test that got it, and `tests/test_contract.py` fails when a route of the server is missing from the contract. When you add or change an endpoint, update `api/openapi.yaml` in the same pull request. The prototype `/reports` endpoints (VRT-48) are not checked yet, because they differ from the v0 contract on purpose; `PROTOTYPE_ROUTES` in `tests/contract.py` lists them.
+
 ## Structure
 
 | Path | Contents |
@@ -154,4 +164,4 @@ Read the generated file before you commit it. The migration test fails if the mo
 | `app/db.py` | Database engine and session, shared with the migrations |
 | `app/config.py` | Settings from environment variables |
 | `migrations/` | Alembic database migrations |
-| `tests/` | pytest tests |
+| `tests/` | pytest tests. `tests/contract.py` checks responses against `api/openapi.yaml` |

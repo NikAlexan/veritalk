@@ -36,7 +36,7 @@ tags:
   - name: Service
     description: Health check for the mobile app (VRT-39)
   - name: Auth
-    description: Registration, sign-in and sign-out (FR-21, NFR-9, NFR-11)
+    description: Registration, email confirmation, sign-in and sign-out (FR-21, NFR-9, NFR-11)
   - name: Account
     description: The signed-in user and deletion of the account (FR-17)
   - name: Consent
@@ -78,7 +78,9 @@ paths:
       summary: Create an account
       description: |
         Registration needs an email address and a password only. No phone number is requested (NFR-11).
-        The response signs the new user in.
+        The response signs the new user in. The new account starts with `email_verified: false`, and
+        registration sends nothing: the user confirms the email later with
+        `POST /auth/email-verification` and `POST /auth/email-verification/confirm`.
       security: []
       requestBody:
         required: true
@@ -97,6 +99,87 @@ paths:
           $ref: '#/components/responses/EmailTaken'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/email-verification:
+    post:
+      tags: [Auth]
+      operationId: requestEmailVerification
+      summary: Send a confirmation code to the user's own email
+      description: |
+        Sends a one-time code to the email of the signed-in account, and only to it. The server sends
+        it only after the user taps "confirm email" in the app, never by itself (SR-10). The message
+        has neutral wording: it does not mention suicide, a level, a report or a person (SR-15).
+        A new request replaces the previous code. The code is valid for 15 minutes (P).
+
+        This is the only email the server sends. Shares become visible only to an account whose
+        email is confirmed (VRT-50).
+      responses:
+        '202':
+          description: The code was sent
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The email of this account is already confirmed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Email already confirmed
+                status: 409
+                code: email_already_verified
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/email-verification/confirm:
+    post:
+      tags: [Auth]
+      operationId: confirmEmailVerification
+      summary: Confirm the user's email with the code
+      description: |
+        After five wrong codes (P) the code stops working, and the user requests a new one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailVerificationConfirmRequest'
+      responses:
+        '200':
+          description: Email confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The email of this account is already confirmed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Email already confirmed
+                status: 409
+                code: email_already_verified
+        '422':
+          description: |
+            `code` is `invalid_verification_code` when the code is wrong, expired or used up, or
+            `validation_error`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Wrong or expired code
+                status: 422
+                code: invalid_verification_code
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -567,15 +650,17 @@ paths:
       summary: Share a saved report with a relative
       description: |
         The relative is identified by the email address of their VeriTalk account (assumption A1).
-        The server never sends an email, a message or a notification by itself (SR-10, FR-37): the
-        relative sees the report in the app under "shared with me". A report that was not saved
+        The server never sends an email, a message or a notification to the relative (SR-10, FR-37):
+        the relative sees the report in the app under "shared with me". A report that was not saved
         cannot be shared.
 
         The response does not reveal whether an account has this email (VRT-50). The server
         answers 201 with the same body either way and stores the share by the email, compared
         without regard to letter case.
-        The share appears under `GET /shared-reports` for an account with this email, including an
-        account registered later. The response never contains the recipient's display name.
+        The share appears under `GET /shared-reports` only for an account that has confirmed this
+        email (`email_verified: true`), including an account registered and confirmed later. An
+        account that has not confirmed its email sees no shares. The response never contains the
+        recipient's display name.
       requestBody:
         required: true
         content:
@@ -640,7 +725,9 @@ paths:
       tags: [Sharing]
       operationId: listSharedReports
       summary: List reports that others shared with the user
-      description: Only shares with open access are listed.
+      description: |
+        Only shares with open access are listed, and only when the user has confirmed their email.
+        Until then the list is empty.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -875,6 +962,8 @@ components:
             - not_found
             - already_shared
             - cannot_share_with_self
+            - email_already_verified
+            - invalid_verification_code
             - access_closed
         detail:
           type: string
@@ -896,6 +985,16 @@ components:
       type: string
       format: email
       maxLength: 254
+
+    EmailVerificationConfirmRequest:
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: The six-digit code from the email
 
     RegisterRequest:
       type: object
@@ -956,13 +1055,16 @@ components:
 
     User:
       type: object
-      required: [id, email, display_name, created_at]
+      required: [id, email, email_verified, display_name, created_at]
       properties:
         id:
           type: string
           format: uuid
         email:
           $ref: '#/components/schemas/Email'
+        email_verified:
+          type: boolean
+          description: True once the user has confirmed the email with a code. Shares are shown only then.
         display_name:
           type: [string, 'null']
         created_at:

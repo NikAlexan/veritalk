@@ -6,7 +6,18 @@ Reports are not linked to users yet: the prototype /reports endpoints work witho
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, false, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    false,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -78,3 +89,26 @@ class RefreshToken(Base):
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set on sign-out, and for every session when an exchanged token is used again.
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConsentChange(Base):
+    """One change of one consent: given or withdrawn, with the version of the consent text that the
+    user saw and the time (FR-2). Rows are only added, so the history of every change stays. The
+    current state of a consent is its newest row; without rows the consent is off.
+    """
+
+    __tablename__ = "consent_changes"
+    __table_args__ = (
+        CheckConstraint("scope IN ('analysis', 'storage')", name="ck_consent_changes_scope"),
+        Index("ix_consent_changes_user_scope", "user_id", "scope", "id"),
+    )
+
+    # Grows with every change, so the newest row of a consent is the one with the largest id even
+    # when two changes have the same time.
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # analysis: the server may analyse texts. storage: the server may save reports.
+    scope: Mapped[str] = mapped_column(String(16))
+    granted: Mapped[bool] = mapped_column(Boolean)
+    text_version: Mapped[str] = mapped_column(String(32))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

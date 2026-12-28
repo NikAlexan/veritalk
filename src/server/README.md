@@ -24,7 +24,9 @@ Compose starts PostgreSQL, applies the database migrations and starts the API on
 | `POST /v0/auth/refresh` | Exchanges the refresh token for new tokens |
 | `POST /v0/auth/sign-out` | Revokes the refresh token of this session |
 | `GET /v0/me` | The signed-in user |
-| `DELETE /v0/me` | Deletes the account and its sessions |
+| `DELETE /v0/me` | Deletes the account, its sessions and its consent records |
+| `GET /v0/consents` | The state of the analysis consent and the storage consent |
+| `PUT /v0/consents/{scope}` | Gives or withdraws one consent, `analysis` or `storage` |
 | `POST /reports` | Saves the answer of `POST /analyze` and answers 201 with the saved report |
 | `GET /reports` | Lists the saved reports, newest first, without their phrases |
 | `GET /reports/{id}` | Opens one saved report |
@@ -84,6 +86,21 @@ from app.auth import CurrentUser
 def something(user: CurrentUser): ...
 ```
 
+## Consents
+
+The user gives two separate consents: `analysis`, to have texts analysed, and `storage`, to have reports saved (FR-1, FR-2, FR-15). Both are off for a new user. `PUT /v0/consents/{scope}` takes `{"granted": true, "text_version": "1.0"}`, where `text_version` is the version of the consent text that the app showed, and answers with the state of both:
+
+```json
+{
+  "analysis": { "granted": true, "text_version": "1.0", "changed_at": "2026-12-28T10:15:00Z" },
+  "storage": { "granted": false, "text_version": null, "changed_at": null }
+}
+```
+
+Every change is kept as a new row of `consent_changes`, and the newest row of a consent is its state. A change takes effect on the next request. Deleting the account deletes the rows.
+
+An endpoint that analyses a text takes `AnalysisConsent` from `app/consent.py` instead of `CurrentUser`. Without analysis consent it answers 403 with the code `consent_required`, before it reads the text. An endpoint that saves a report asks `has_consent(session, user.id, "storage")` and does not save the report when it is off, which is not an error. `POST /analyze` is a prototype without sign-in, so it has no consent check, as the contract says; `POST /analyses` (VRT-55) will use `AnalysisConsent`.
+
 ## Run without Docker
 
 You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
@@ -104,7 +121,7 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-`tests/test_migrations.py` and `tests/test_reports.py` need a throwaway PostgreSQL database and are skipped otherwise. They drop all tables and delete all reports, so never point them at a database you want to keep:
+`tests/test_migrations.py`, `tests/test_reports.py`, `tests/test_auth.py` and `tests/test_consents.py` need a throwaway PostgreSQL database and are skipped otherwise. They drop all tables and delete all reports and users, so never point them at a database you want to keep:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://veritalk:PASSWORD@localhost:5432/veritalk_test uv run pytest
@@ -129,6 +146,7 @@ Read the generated file before you commit it. The migration test fails if the mo
 | `app/main.py` | Creates the FastAPI application |
 | `app/routes/` | One file per group of endpoints |
 | `app/auth.py` | `CurrentUser`, the dependency for endpoints that need a signed-in user |
+| `app/consent.py` | The state of the consents and `AnalysisConsent`, the check before analysis |
 | `app/security.py` | Password hashing and tokens |
 | `app/problems.py` | Errors of the `/v0` endpoints in the Problem Details format |
 | `app/analysis.py` | Analyzer interface and the stub analyzer |

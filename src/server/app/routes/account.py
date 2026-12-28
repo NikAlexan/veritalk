@@ -26,11 +26,11 @@ def get_me(user: CurrentUser) -> UserOut:
 def delete_account(
     user: CurrentUser, session: Annotated[Session, Depends(get_session)]
 ) -> Response:
-    """Deletes the user. The database deletes their sessions with them, so every refresh token
-    stops working, and an access token of a deleted account gets 401.
+    """Deletes the user. The database deletes their sessions and every consent record with them,
+    so every refresh token stops working, and an access token of a deleted account gets 401.
 
-    Reports are not linked to users yet. Consents, reports and shares are deleted here when they
-    are (VRT-54, VRT-55, VRT-56).
+    Reports are not linked to users yet. Reports and shares are deleted here when they are
+    (VRT-55, VRT-56).
     """
     session.execute(delete(User).where(User.id == user.id))
     session.commit()

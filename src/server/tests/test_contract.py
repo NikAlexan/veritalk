@@ -8,7 +8,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.main import app
-from tests.contract import ContractError, check_response, check_routes, load_contract
+from tests.contract import (
+    ContractError,
+    check_response,
+    check_routes,
+    is_prototype_route,
+    load_contract,
+)
 
 # A small contract in the same shape as api/openapi.yaml.
 SAMPLE = load_contract(
@@ -82,6 +88,25 @@ def test_a_route_missing_from_the_contract_is_found():
         return {}
 
     assert check_routes(extra.openapi()) == ["GET /reports/{report_id}/export"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "skipped"),
+    [
+        ("post", "/reports", True),
+        ("get", "/reports", True),
+        ("delete", "/reports", True),
+        ("get", f"/reports/{THING_ID}", True),
+        ("delete", "/reports/{report_id}", True),
+        # Everything else under /reports, and the v0 paths, are still checked.
+        ("put", f"/reports/{THING_ID}", False),
+        ("get", f"/reports/{THING_ID}/shares", False),
+        ("get", "/v0/reports", False),
+        ("get", "/shared-reports", False),
+    ],
+)
+def test_only_the_prototype_reports_routes_are_skipped(method, path, skipped):
+    assert is_prototype_route(method, path) is skipped
 
 
 def test_a_matching_response_passes():

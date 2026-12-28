@@ -11,16 +11,14 @@ from datetime import datetime
 import pytest
 from alembic import command
 from alembic.config import Config
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.orm import Session
 
-from app.consent import AnalysisConsent, has_consent
+from app.consent import has_consent
 from app.db import get_session
 from app.main import app
 from app.models import ConsentChange, User
-from app.problems import ProblemError, problem_error
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 TEST_SECRET = "test-only-secret-0123456789abcdef0123456789"
@@ -48,39 +46,15 @@ def engine(monkeypatch):
     engine.dispose()
 
 
-def _override_session(target: FastAPI, engine) -> None:
+@pytest.fixture
+def client(engine):
     def session():
         with Session(engine) as session:
             yield session
 
-    target.dependency_overrides[get_session] = session
-
-
-@pytest.fixture
-def client(engine):
-    _override_session(app, engine)
+    app.dependency_overrides[get_session] = session
     yield TestClient(app)
     app.dependency_overrides.clear()
-
-
-# POST /v0/analyses is built in VRT-55. This app stands in for it with the same path and the same
-# dependency, so the check is tested on the answers that the contract gives that endpoint: 403
-# `consent_required` without consent, and with consent the route answers 503
-# `analysis_unavailable`, as the server will while no model exists.
-analyses = FastAPI()
-analyses.add_exception_handler(ProblemError, problem_error)
-
-
-@analyses.post("/v0/analyses")
-def analyse(user: AnalysisConsent) -> None:
-    raise ProblemError(503, "analysis_unavailable", "Analysis is unavailable")
-
-
-@pytest.fixture
-def analysis_client(engine):
-    _override_session(analyses, engine)
-    yield TestClient(analyses)
-    analyses.dependency_overrides.clear()
 
 
 def bearer(token: str) -> dict[str, str]:
@@ -226,42 +200,43 @@ def test_deleting_the_account_deletes_its_consents(client, engine):
 # The check before analysis
 
 
-def test_analysis_without_consent_is_refused(client, analysis_client):
+def test_analysis_without_consent_is_refused(client):
     headers = sign_up(client)
 
-    response = analyse_request(analysis_client, headers)
+    response = analyse_request(client, headers)
 
     body = assert_problem(response, 403, "consent_required")
     assert body["title"] == "Consent to analysis is required"
 
 
-def test_analysis_with_consent_goes_ahead(client, analysis_client):
+def test_analysis_with_consent_goes_ahead(client):
     headers = sign_up(client)
     set_consent(client, headers, "analysis", True)
 
-    response = analyse_request(analysis_client, headers)
+    response = analyse_request(client, headers)
 
-    # The route behind the check is reached.
-    assert_problem(response, 503, "analysis_unavailable")
+    # The analysis runs. Without storage consent nothing is saved.
+    assert response.status_code == 200
+    assert response.json()["saved"] is False
 
 
-def test_withdrawn_analysis_consent_refuses_the_next_analysis(client, analysis_client):
+def test_withdrawn_analysis_consent_refuses_the_next_analysis(client):
     headers = sign_up(client)
     set_consent(client, headers, "analysis", True)
     set_consent(client, headers, "analysis", False)
 
-    assert_problem(analyse_request(analysis_client, headers), 403, "consent_required")
+    assert_problem(analyse_request(client, headers), 403, "consent_required")
 
 
-def test_storage_consent_alone_does_not_allow_analysis(client, analysis_client):
+def test_storage_consent_alone_does_not_allow_analysis(client):
     headers = sign_up(client)
     set_consent(client, headers, "storage", True)
 
-    assert_problem(analyse_request(analysis_client, headers), 403, "consent_required")
+    assert_problem(analyse_request(client, headers), 403, "consent_required")
 
 
-def test_analysis_needs_a_token_before_consent(client, analysis_client):
-    assert_problem(analyse_request(analysis_client, {}), 401, "unauthorized")
+def test_analysis_needs_a_token_before_consent(client):
+    assert_problem(analyse_request(client, {}), 401, "unauthorized")
 
 
 def test_has_consent_follows_the_newest_change(client, engine):

@@ -31,28 +31,23 @@ SCOPES: tuple[Scope, ...] = ("analysis", "storage")
 CONSENT_REQUIRED = ProblemError(403, "consent_required", "Consent to analysis is required")
 
 
-def current_consents(session: Session, user_id: uuid.UUID) -> dict[str, ConsentChange | None]:
-    """The newest change of each consent, or None for a consent that the user never changed."""
-    newest = session.scalars(
+def _newest_change(session: Session, user_id: uuid.UUID, scope: Scope) -> ConsentChange | None:
+    return session.scalar(
         select(ConsentChange)
-        .where(ConsentChange.user_id == user_id)
-        .order_by(ConsentChange.scope, ConsentChange.id.desc())
-        .distinct(ConsentChange.scope)
-    )
-    by_scope: dict[str, ConsentChange | None] = dict.fromkeys(SCOPES)
-    for change in newest:
-        by_scope[change.scope] = change
-    return by_scope
-
-
-def has_consent(session: Session, user_id: uuid.UUID, scope: Scope) -> bool:
-    newest = session.scalar(
-        select(ConsentChange.granted)
         .where(ConsentChange.user_id == user_id, ConsentChange.scope == scope)
         .order_by(ConsentChange.id.desc())
         .limit(1)
     )
-    return bool(newest)
+
+
+def current_consents(session: Session, user_id: uuid.UUID) -> dict[str, ConsentChange | None]:
+    """The newest change of each consent, or None for a consent that the user never changed."""
+    return {scope: _newest_change(session, user_id, scope) for scope in SCOPES}
+
+
+def has_consent(session: Session, user_id: uuid.UUID, scope: Scope) -> bool:
+    newest = _newest_change(session, user_id, scope)
+    return newest is not None and newest.granted
 
 
 def require_analysis_consent(

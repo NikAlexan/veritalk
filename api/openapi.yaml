@@ -42,7 +42,15 @@ tags:
   - name: Analysis
     description: Analysis of the text of a dialogue (UC-9)
   - name: Reports
-    description: Saved reports and their deletion (UC-5, UC-6)
+    description: |
+      Saved reports and their deletion (UC-5, UC-6).
+
+      The server implements prototype versions of these endpoints now (VRT-48): `POST /reports`
+      saves the answer of `POST /analyze`, and `GET /reports`, `GET /reports/{reportId}`,
+      `DELETE /reports/{reportId}` and `DELETE /reports` follow this contract for paging, order,
+      204 and 404. They have no sign-in and no `/v0` prefix, and a report has `risk_level`,
+      `evidence` and `model_version` instead of the fields below. src/server/README.md describes
+      them. The endpoints here replace them together with `POST /analyses`.
   - name: Sharing
     description: Sharing a report with a relative and closing access (UC-7, UC-8)
   - name: Crisis contacts

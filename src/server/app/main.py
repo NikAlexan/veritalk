@@ -4,11 +4,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.routes import analyze, health
+from app.routes import analyze, health, reports
 
 app = FastAPI(title="VeriTalk API", version="0.1.0")
 app.include_router(health.router)
 app.include_router(analyze.router)
+app.include_router(reports.router)
 
 
 @app.exception_handler(RequestValidationError)

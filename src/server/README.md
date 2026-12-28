@@ -68,7 +68,7 @@ A status code, media type or body that the contract does not describe fails the 
 TEST_DATABASE_URL=postgresql+psycopg://veritalk:PASSWORD@localhost:5432/veritalk_test uv run pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of these, including the migration test and the contract check, on every pull request.
+CI (`.github/workflows/ci.yml`) runs all of these, including the migration test, on every pull request, and runs pytest with `--check-contract`.
 
 ## Database
 

@@ -52,6 +52,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         size: {type: integer, minimum: 0}
+        created_at: {type: string, format: date-time}
     Problem:
       type: object
       required: [code]
@@ -86,6 +87,12 @@ def test_a_route_missing_from_the_contract_is_found():
 def test_a_matching_response_passes():
     check("get", f"/things/{THING_ID}", 200, {"id": THING_ID, "size": 3})
     check("get", f"/v0/things/{THING_ID}", 200, {"id": THING_ID, "size": 3})
+    check(
+        "get",
+        f"/things/{THING_ID}",
+        200,
+        {"id": THING_ID, "size": 3, "created_at": "2026-12-28T06:43:40Z"},
+    )
     check("get", f"/things/{THING_ID}", 404, {"code": "not_found"}, "application/problem+json")
     check("delete", f"/things/{THING_ID}", 204, None)
     check("get", "/things/latest", 200, {"name": "newest"})
@@ -97,6 +104,15 @@ def test_a_matching_response_passes():
         ("get", f"/things/{THING_ID}", 200, {"id": THING_ID}, JSON, "rule 'required'"),
         ("get", f"/things/{THING_ID}", 200, {"id": THING_ID, "size": -1}, JSON, "at size"),
         ("get", f"/things/{THING_ID}", 200, {"id": "nope", "size": 1}, JSON, "rule 'format'"),
+        # date-time is only checked when rfc3339-validator is installed (a dev dependency).
+        (
+            "get",
+            f"/things/{THING_ID}",
+            200,
+            {"id": THING_ID, "size": 1, "created_at": "вчера"},
+            JSON,
+            "at created_at: rule 'format'",
+        ),
         ("get", f"/things/{THING_ID}", 404, {"code": "not_found"}, JSON, "media type"),
         ("get", f"/things/{THING_ID}", 404, {"code": "gone"}, "application/problem+json", "enum"),
         ("get", f"/things/{THING_ID}", 500, {}, JSON, "status 500 is not listed"),

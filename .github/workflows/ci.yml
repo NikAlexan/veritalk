@@ -37,40 +37,9 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest
-
-  contract:
-    name: Server responses match the API contract
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: src/server
-    # The same database as the server job, so that tests which need it also run here and their
-    # responses are checked too.
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: veritalk_test
-          POSTGRES_USER: veritalk
-          POSTGRES_PASSWORD: ci-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U veritalk"
-          --health-interval 2s
-          --health-retries 15
-    env:
-      TEST_DATABASE_URL: postgresql+psycopg://veritalk:ci-only@localhost:5432/veritalk_test
-    steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.14"
-      - run: uv sync --locked
-      # Runs all server tests and checks every response they get against api/openapi.yaml
-      # (tests/contract.py). A status, media type or body that the contract does not describe,
-      # or a route that is missing from it, fails this job.
+      # Every response the tests get is also checked against api/openapi.yaml (tests/contract.py).
+      # A status, media type or body that the contract does not describe, or a route that is
+      # missing from it, fails this step (VRT-49).
       - run: uv run pytest --check-contract
 
   server-image:

@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -51,6 +52,9 @@ class Report(Base):
 
     findings: Mapped[list[ReportFinding]] = relationship(
         back_populates="report", cascade="all, delete-orphan", order_by="ReportFinding.id"
+    )
+    shares: Mapped[list[Share]] = relationship(
+        back_populates="report", cascade="all, delete-orphan", passive_deletes=True
     )
 
 
@@ -139,3 +143,37 @@ class ConsentChange(Base):
     granted: Mapped[bool] = mapped_column(Boolean)
     text_version: Mapped[str] = mapped_column(String(32))
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Share(Base):
+    """A report shared with a relative, by the email address that the owner entered (VRT-50).
+
+    The share keeps the email, not an account, so that sharing does not reveal whether an account
+    has this email. It shows only for an account that has confirmed this email, also one registered
+    later. Closing access keeps the row with `revoked_at`, so that the relative gets 403
+    `access_closed` rather than 404 (FR-19). Deleting the report deletes its shares (FR-17).
+    """
+
+    __tablename__ = "shares"
+    __table_args__ = (
+        # One open share per report and email. A closed share does not stop sharing again.
+        Index(
+            "uq_shares_open",
+            "report_id",
+            "recipient_email",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+        # The relative's list of shared reports, newest first.
+        Index("ix_shares_recipient_created", "recipient_email", "created_at", "id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
+    # Kept in lower case, as users.email, so that it is compared without regard to letter case.
+    recipient_email: Mapped[str] = mapped_column(String(254))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when the owner closes access.
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    report: Mapped[Report] = relationship(back_populates="shares")

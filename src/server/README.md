@@ -24,7 +24,7 @@ Compose starts PostgreSQL, applies the database migrations and starts the API on
 | `POST /v0/auth/refresh` | Exchanges the refresh token for new tokens |
 | `POST /v0/auth/sign-out` | Revokes the refresh token of this session |
 | `GET /v0/me` | The signed-in user |
-| `DELETE /v0/me` | Deletes the account, its sessions, its consent records and its reports |
+| `DELETE /v0/me` | Deletes the account, its sessions, its consent records, its reports and the shares to its email |
 | `GET /v0/consents` | The state of the analysis consent and the storage consent |
 | `PUT /v0/consents/{scope}` | Gives or withdraws one consent, `analysis` or `storage` |
 | `POST /v0/analyses` | Analyses the utterances of a dialogue and, with storage consent, saves the report |
@@ -32,6 +32,12 @@ Compose starts PostgreSQL, applies the database migrations and starts the API on
 | `GET /v0/reports/{id}` | Opens one of the user's reports |
 | `DELETE /v0/reports/{id}` | Deletes one report with its findings |
 | `DELETE /v0/reports` | Deletes all reports of the user |
+| `GET /v0/reports/{id}/share-preview` | Shows exactly what a relative will see |
+| `GET /v0/reports/{id}/shares` | Lists the open shares of a report |
+| `POST /v0/reports/{id}/shares` | Shares a report with an email |
+| `DELETE /v0/reports/{id}/shares/{shareId}` | Closes a relative's access |
+| `GET /v0/shared-reports` | Lists the reports that others shared with the user's confirmed email |
+| `GET /v0/shared-reports/{shareId}` | Opens a shared report, read-only |
 
 Example:
 
@@ -72,7 +78,18 @@ curl -X POST http://localhost:8000/v0/analyses -H "Authorization: Bearer $TOKEN"
 
 A saved report keeps the level, the languages, the findings with their type, speaker and phrase, the model and taxonomy versions and the date. It keeps neither the dialogue nor the positions of the phrases (RD-2).
 
-`GET /v0/reports` answers `{"items": [...], "next_cursor": ...}`. Each item has `id`, `level`, `languages`, `created_at` and `share_count`. It takes `limit` (1 to 100, 20 by default) and `cursor`, the `next_cursor` of the previous page; `next_cursor` is `null` on the last page. `GET /v0/reports/{id}` gives the whole report without positions. A delete answers 204. Each user sees only their own reports: a report of another user, like one that does not exist, gets 404 `not_found`. `share_count` is 0 until sharing exists (VRT-56).
+`GET /v0/reports` answers `{"items": [...], "next_cursor": ...}`. Each item has `id`, `level`, `languages`, `created_at` and `share_count`. It takes `limit` (1 to 100, 20 by default) and `cursor`, the `next_cursor` of the previous page; `next_cursor` is `null` on the last page. `GET /v0/reports/{id}` gives the whole report without positions. A delete answers 204. Each user sees only their own reports: a report of another user, like one that does not exist, gets 404 `not_found`. `share_count` is the number of open shares of the report.
+
+### Sharing
+
+The owner shares a saved report by the email of the relative's account: `POST /v0/reports/{id}/shares` with `{"recipient_email": "..."}`. The server sends nothing to the relative (SR-10, FR-37).
+
+- The answer is 201 with the share, `{"id", "recipient_email", "created_at"}`, whether or not an account has this email, so that it does not reveal it (VRT-50). The share is stored by the email in lower case, not by an account, and the owner's list of shares shows the email they entered. `share_count` counts every open share for the same reason.
+- 409 `already_shared` comes when the report already has an open share with this email, and 422 `cannot_share_with_self` when the email is the owner's own. Both depend only on the owner's own shares and email.
+- A share shows under `GET /v0/shared-reports` only for an account that has confirmed this email (`email_verified: true`), also one registered later. Until then the list is empty and `GET /v0/shared-reports/{shareId}` gets 404. Email confirmation is not built yet (SR-10, open point 7 of docs/07), so for now no account sees shared reports.
+- `DELETE /v0/reports/{id}/shares/{shareId}` closes access: the relative then gets 403 `access_closed`, and the share leaves both lists. The report can be shared with the same email again.
+- Deleting a report deletes its shares, and the relative gets 404. Deleting an account deletes its reports with their shares and the shares addressed to its email.
+- The relative sees the level, the languages, the findings without positions, the versions, the dates and the owner's email and display name. `GET /v0/reports/{id}/share-preview` gives the owner the same object with `share_id` and `shared_at` set to `null`.
 
 Migration 0004 deletes the reports that the prototype `/reports` endpoints (VRT-48) saved, because they have no owner.
 
@@ -84,7 +101,7 @@ The `/v0` endpoints follow the contract in `api/openapi.yaml` and answer errors 
 - `POST /v0/auth/refresh` gives new tokens and the old refresh token stops working. If an exchanged refresh token is used again, every session of that user is closed, because the token may have been copied.
 - Passwords are stored only as Argon2id hashes, and the database keeps only SHA-256 hashes of refresh tokens.
 - Emails are kept in lower case, so one address is one account in any letter case.
-- Every account has `email_verified: false` for now. Email confirmation waits for the SR-10 decision in docs/07.
+- Every account has `email_verified: false` for now, so it sees no shared reports. Email confirmation, `POST /v0/auth/email-verification` and `/confirm`, waits for the SR-10 decision and the choice of a mail provider (open point 7 of docs/07).
 - `POST /v0/auth/register` and `/sign-in` have no limit on attempts yet, although the contract lists 429.
 
 The server reads the signing key from `JWT_SECRET`, at least 32 random characters (`openssl rand -hex 32`). Without it the `/v0` endpoints answer 500. A new key signs everyone out.
@@ -134,7 +151,7 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-`tests/test_migrations.py`, `tests/test_analyses.py`, `tests/test_reports.py`, `tests/test_auth.py` and `tests/test_consents.py` need a throwaway PostgreSQL database and are skipped otherwise. They drop all tables and delete all reports and users, so never point them at a database you want to keep:
+`tests/test_migrations.py`, `tests/test_analyses.py`, `tests/test_reports.py`, `tests/test_shares.py`, `tests/test_auth.py` and `tests/test_consents.py` need a throwaway PostgreSQL database and are skipped otherwise. They drop all tables and delete all reports and users, so never point them at a database you want to keep:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://veritalk:PASSWORD@localhost:5432/veritalk_test uv run pytest

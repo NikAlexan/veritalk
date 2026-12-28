@@ -5,7 +5,7 @@ user in, except sign-out. Nothing here logs an email address or a password, and 
 do not repeat the rejected values (see app/problems.py).
 
 Not built yet: confirming the email (the question of SR-10 in docs/07 is open), so every account
-has `email_verified: false`, and the 429 limit on attempts.
+has `email_verified: false` and sees no shared reports, and the 429 limit on attempts.
 """
 
 import uuid

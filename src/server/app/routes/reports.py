@@ -17,13 +17,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.analysis import RiskLevel
 from app.auth import CurrentUser
 from app.db import get_session
-from app.models import Report
+from app.models import Report, Share
 from app.problems import NOT_FOUND, V0_PREFIX, problem_doc
 
 router = APIRouter(prefix=V0_PREFIX + "/reports", tags=["reports"])
@@ -43,9 +43,6 @@ NOT_FOUND_DOC = {
     **UNAUTHORIZED_DOC,
     404: problem_doc("There is no report with this id, or it belongs to another user"),
 }
-
-# Sharing comes with VRT-56. Until then no report is shared with anyone.
-SHARE_COUNT = 0
 
 
 class Finding(BaseModel):
@@ -84,42 +81,61 @@ class ReportPage(BaseModel):
     next_cursor: str | None = Field(description="Pass it as `cursor` to get the next page")
 
 
-def to_out(report: Report) -> ReportOut:
-    def findings(kind: str) -> list[Finding]:
-        return [
-            Finding(
-                type=item.type,
-                speaker=item.speaker,
-                phrase=item.phrase,
-                unclear=item.unclear,
-                recent=item.recent,
-            )
-            for item in report.findings
-            if item.kind == kind
-        ]
+def findings_of(report: Report, kind: str) -> list[Finding]:
+    """The risk indicators (`risk`) or the protective factors (`protective`) of a saved report."""
+    return [
+        Finding(
+            type=item.type,
+            speaker=item.speaker,
+            phrase=item.phrase,
+            unclear=item.unclear,
+            recent=item.recent,
+        )
+        for item in report.findings
+        if item.kind == kind
+    ]
 
+
+def share_counts(session: Session, report_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """The number of open shares of each report.
+
+    Every open share counts, whether or not an account has its email, so that the count does not
+    reveal it either (VRT-50).
+    """
+    if not report_ids:
+        return {}
+    rows = session.execute(
+        select(Share.report_id, func.count())
+        .where(Share.report_id.in_(report_ids), Share.revoked_at.is_(None))
+        .group_by(Share.report_id)
+    )
+    return {report_id: count for report_id, count in rows}
+
+
+def to_out(report: Report, share_count: int) -> ReportOut:
     return ReportOut(
         id=report.id,
         level=RiskLevel(report.level),
         languages=report.languages,
-        risk_indicators=findings("risk"),
-        protective_factors=findings("protective"),
+        risk_indicators=findings_of(report, "risk"),
+        protective_factors=findings_of(report, "protective"),
         model_version=report.model_version,
         taxonomy_version=report.taxonomy_version,
         created_at=report.created_at,
-        share_count=SHARE_COUNT,
+        share_count=share_count,
     )
 
 
-def encode_cursor(report: Report) -> str:
-    raw = json.dumps([report.created_at.isoformat(), str(report.id)])
+def encode_cursor(created_at: datetime, row_id: uuid.UUID) -> str:
+    """The cursor after the row with this time and id, in a list sorted newest first."""
+    raw = json.dumps([created_at.isoformat(), str(row_id)])
     return base64.urlsafe_b64encode(raw.encode()).decode()
 
 
 def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
     try:
-        created_at, report_id = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-        return datetime.fromisoformat(created_at), uuid.UUID(report_id)
+        created_at, row_id = json.loads(base64.urlsafe_b64decode(cursor.encode()))
+        return datetime.fromisoformat(created_at), uuid.UUID(row_id)
     except binascii.Error, ValueError, TypeError, AttributeError:
         # app/main.py answers it as 422 validation_error in the Problem Details format.
         raise RequestValidationError(
@@ -127,10 +143,10 @@ def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         ) from None
 
 
-def parse_id(report_id: str) -> uuid.UUID:
-    """A malformed id is answered like a report that is not there, with 404."""
+def parse_id(value: str) -> uuid.UUID:
+    """A malformed id is answered like a report or a share that is not there, with 404."""
     try:
-        return uuid.UUID(report_id)
+        return uuid.UUID(value)
     except ValueError:
         raise NOT_FOUND from None
 
@@ -173,6 +189,7 @@ def list_reports(
     reports = list(session.scalars(query))
 
     page, rest = reports[:limit], reports[limit:]
+    counts = share_counts(session, [report.id for report in page])
     return ReportPage(
         items=[
             ReportSummary(
@@ -180,17 +197,17 @@ def list_reports(
                 level=RiskLevel(report.level),
                 languages=report.languages,
                 created_at=report.created_at,
-                share_count=SHARE_COUNT,
+                share_count=counts.get(report.id, 0),
             )
             for report in page
         ],
-        next_cursor=encode_cursor(page[-1]) if rest else None,
+        next_cursor=encode_cursor(page[-1].created_at, page[-1].id) if rest else None,
     )
 
 
 @router.delete("", status_code=204, responses=UNAUTHORIZED_DOC)
 def delete_all_reports(user: CurrentUser, session: SessionDep) -> Response:
-    """Deletes every report of the user. The database deletes their findings with them."""
+    """Deletes every report of the user. The database deletes their findings and shares too."""
     session.execute(delete(Report).where(Report.user_id == user.id))
     session.commit()
     return Response(status_code=204)
@@ -198,12 +215,14 @@ def delete_all_reports(user: CurrentUser, session: SessionDep) -> Response:
 
 @router.get("/{report_id}", responses=NOT_FOUND_DOC)
 def get_report(report_id: str, user: CurrentUser, session: SessionDep) -> ReportOut:
-    return to_out(own_report(session, user.id, report_id))
+    report = own_report(session, user.id, report_id)
+    return to_out(report, share_counts(session, [report.id]).get(report.id, 0))
 
 
 @router.delete("/{report_id}", status_code=204, responses=NOT_FOUND_DOC)
 def delete_report(report_id: str, user: CurrentUser, session: SessionDep) -> Response:
-    """Deletes the report. The database deletes its findings with it."""
+    """Deletes the report. The database deletes its findings and its shares with it, so a relative
+    gets 404 for it (FR-17)."""
     result = session.execute(
         delete(Report).where(Report.id == parse_id(report_id), Report.user_id == user.id)
     )

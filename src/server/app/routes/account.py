@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser
 from app.db import get_session
-from app.models import User
+from app.models import Share, User
 from app.problems import V0_PREFIX, problem_doc
 from app.routes.auth import UserOut
 
@@ -27,9 +27,11 @@ def delete_account(
     user: CurrentUser, session: Annotated[Session, Depends(get_session)]
 ) -> Response:
     """Deletes the user. The database deletes their sessions, every consent record and every
-    report with its findings with them, so every refresh token stops working, and an access token
-    of a deleted account gets 401. Shares are deleted here when they exist (VRT-56).
+    report with its findings and shares with them, so every refresh token stops working, and an
+    access token of a deleted account gets 401. The shares addressed to the user's email are
+    deleted here, because they are stored by the email and not by the account (VRT-50).
     """
+    session.execute(delete(Share).where(Share.recipient_email == user.email))
     session.execute(delete(User).where(User.id == user.id))
     session.commit()
     return Response(status_code=204)

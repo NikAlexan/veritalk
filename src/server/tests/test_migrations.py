@@ -44,7 +44,7 @@ def test_migrations_match_the_models(engine):
 def test_no_table_can_hold_the_dialogue_text(engine):
     columns = {
         table: {column["name"] for column in inspect(engine).get_columns(table)}
-        for table in ("reports", "report_findings")
+        for table in ("reports", "report_findings", "shares")
     }
     assert columns == {
         "reports": {
@@ -67,6 +67,8 @@ def test_no_table_can_hold_the_dialogue_text(engine):
             "unclear",
             "recent",
         },
+        # A share keeps the email that the owner entered, not the report or a name (VRT-50).
+        "shares": {"id", "report_id", "recipient_email", "created_at", "revoked_at"},
     }
     assert "evidence_phrases" not in inspect(engine).get_table_names()
 

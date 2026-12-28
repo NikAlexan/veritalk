@@ -1,0 +1,85 @@
+# Builds a test APK of the mobile app.
+#
+# The Android project is generated on the fly with `expo prebuild`, then Gradle builds the release
+# variant, which bundles the JavaScript into the APK and signs it with the debug key from the Expo
+# template. No Expo account and no secrets are needed. The APK is for testing only: the debug key
+# is public, so it must not be published to an app store.
+#
+# Every run uploads the APK as a workflow artifact. On a version tag such as v0.1.0 it is also
+# attached to the GitHub Release for that tag, which is created if it does not exist yet.
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  # Pull requests build the APK only when they touch the mobile app or this workflow.
+  pull_request:
+    paths:
+      - "src/mobile/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request cancels the build that is still running.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Android APK builds
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # The runner already has the Android SDK. This action caches Gradle's downloads between runs.
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: src/mobile/android
+      # The file name says which build it is: the tag on a version tag, the short commit sha otherwise.
+      - name: Name the APK
+        id: apk
+        env:
+          VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.sha }}
+        run: |
+          name="veritalk-${VERSION:0:7}.apk"
+          if [[ "$VERSION" == v* ]]; then name="veritalk-${VERSION}.apk"; fi
+          cp android/app/build/outputs/apk/release/app-release.apk "$name"
+          echo "path=src/mobile/$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veritalk-android-apk
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+
+  # A separate job, so that only this step gets permission to write to the repository's releases.
+  release:
+    name: Attach the APK to the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: veritalk-android-apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: veritalk-*.apk
+          fail_on_unmatched_files: true

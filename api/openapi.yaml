@@ -21,6 +21,8 @@ info:
     - Protected endpoints return 401 for a missing, malformed or expired token (NFR-9).
     - A resource that belongs to another user is answered with 404, so that its existence is not
       revealed (FR-21).
+    - No response reveals whether an email address has a VeriTalk account, apart from
+      registration (`email_taken`).
 
     Values marked (P) are preliminary and are confirmed in the verification plan (VRT-32).
 servers:
@@ -203,7 +205,8 @@ paths:
       summary: Delete the account and all personal data
       description: |
         Deletes the user, all consent records, all reports with their findings, the shares of these
-        reports and the shares received by this user. Relatives get 404 for the deleted reports.
+        reports and the shares addressed to this user's email. Relatives get 404 for the deleted
+        reports.
         Completes within 60 s (FR-17).
       responses:
         '204':
@@ -538,7 +541,9 @@ paths:
       tags: [Sharing]
       operationId: listShares
       summary: List who can see the report
-      description: Shares with closed access are not listed.
+      description: |
+        Shares with closed access are not listed. A share is listed by the email address the user
+        entered, whether or not an account has this email.
       responses:
         '200':
           description: Active shares
@@ -565,6 +570,12 @@ paths:
         The server never sends an email, a message or a notification by itself (SR-10, FR-37): the
         relative sees the report in the app under "shared with me". A report that was not saved
         cannot be shared.
+
+        The response does not reveal whether an account has this email (VRT-50). The server
+        answers 201 with the same body either way and stores the share by the email, compared
+        without regard to letter case.
+        The share appears under `GET /shared-reports` for an account with this email, including an
+        account registered later. The response never contains the recipient's display name.
       requestBody:
         required: true
         content:
@@ -583,7 +594,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The report is already shared with this account
+          description: The report already has an open share with this email address
           content:
             application/problem+json:
               schema:
@@ -595,17 +606,17 @@ paths:
                 code: already_shared
         '422':
           description: |
-            `code` is `recipient_not_found` when no account has this email, `cannot_share_with_self`
-            when the email is the user's own, or `validation_error`.
+            `code` is `cannot_share_with_self` when the email is the user's own, or
+            `validation_error`. No code tells whether another account has this email.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
               example:
                 type: about:blank
-                title: No account with this email
+                title: Cannot share with yourself
                 status: 422
-                code: recipient_not_found
+                code: cannot_share_with_self
 
   /reports/{reportId}/shares/{shareId}:
     parameters:
@@ -863,7 +874,6 @@ components:
             - analysis_unavailable
             - not_found
             - already_shared
-            - recipient_not_found
             - cannot_share_with_self
             - access_closed
         detail:
@@ -1302,7 +1312,7 @@ components:
 
     Person:
       type: object
-      description: Another VeriTalk account, as shown on a share
+      description: The owner of a shared report, as the relative sees them
       required: [email, display_name]
       properties:
         email:
@@ -1312,13 +1322,16 @@ components:
 
     Share:
       type: object
-      required: [id, recipient, created_at]
+      description: |
+        A share as its owner sees it. It holds only the email address the owner entered, so that it
+        does not reveal whether an account has this email.
+      required: [id, recipient_email, created_at]
       properties:
         id:
           type: string
           format: uuid
-        recipient:
-          $ref: '#/components/schemas/Person'
+        recipient_email:
+          $ref: '#/components/schemas/Email'
         created_at:
           type: string
           format: date-time

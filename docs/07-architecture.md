@@ -125,6 +125,7 @@ The server implements only part of the contract so far: `GET /health` and the pr
 | Numeric values | No score, probability or confidence in any response | FR-9, RD-4 |
 | Share preview | `GET /reports/{reportId}/share-preview` returns the same schema as the relative's view | FR-19, SR-14 |
 | Relative | Identified by the email of their VeriTalk account; the server sends no email or notification | FR-19, FR-37, SR-10, A1 |
+| Sharing with an email | `POST /reports/{reportId}/shares` answers 201 with the same body whether or not an account has the email, and the owner's view of a share shows only the email that was entered. The share is stored by the email and appears for an account with this email, also one registered later. 409 `already_shared` and 422 `cannot_share_with_self` depend only on the owner's own shares and email (VRT-50) | FR-19, FR-21 |
 | Closed access | 403 `access_closed` for the relative; deleted report: 404 | FR-17, FR-19 |
 | Crisis contacts | `GET /crisis-contacts` without a token, with `ETag` and 304 | FR-33, FR-34 |
 | Health | `GET /health` returns `{"status": "ok"}`, as the mobile spike expects | VRT-39 |
@@ -140,9 +141,9 @@ The central entity is the **report**. No table has a field for the dialogue or f
 | Consent change | user_id, scope (`analysis` / `storage`), granted, text_version, changed_at. The latest row per scope is the current state; all rows are kept as the record required by FR-2 |
 | Report | id, user_id, level (`none` / `low` / `moderate` / `high`), languages (`ru`, `kk`), model_version, taxonomy_version, created_at |
 | Finding | report_id, kind (`risk_indicator` / `protective_factor`), type (code from the taxonomy), speaker (`user` / `other`), phrase (at most 300 characters), unclear, recent (only for `past_attempt`) |
-| Share | id, report_id, recipient_user_id, created_at, revoked_at |
+| Share | id, report_id, recipient_email (compared without regard to letter case), created_at, revoked_at |
 
-Deleting a report deletes its findings and shares. Deleting an account deletes the user, the refresh tokens, the consent changes, the reports and the shares in both directions (FR-17). A closed share keeps `revoked_at`, so that the relative gets 403 rather than 404 (FR-19).
+Deleting a report deletes its findings and shares. Deleting an account deletes the user, the refresh tokens, the consent changes, the reports, the shares of these reports and the shares addressed to the account's email (FR-17). A closed share keeps `revoked_at`, so that the relative gets 403 rather than 404 (FR-19).
 
 The length limit on `phrase` keeps a saved report from turning into a copy of the dialogue (RD-2). `model_version` and `taxonomy_version` make every report traceable to what produced it (MR-5), which the verification plan relies on.
 
@@ -193,7 +194,7 @@ No dialogue text or report leaves the project's servers: there is no third-party
 ## XII. Open Points
 
 1. **Merge order.** This document refers to the requirements (VRT-27), the safety rules (VRT-25), the taxonomy (VRT-26) and the data plan (VRT-31), which are not merged to `main` yet. Until VRT-27 is merged, the use case diagram on `main` shows the earlier scope.
-2. **Relative's account.** The API assumes that the relative has a VeriTalk account and is found by email (assumption A1). Searching by email reveals whether an account exists. The second-wave interviews (VRT-35) and the prototype (VRT-28), which shows recipients by name and relation, must confirm the approach before sharing is implemented.
+2. **Relative's account.** The API assumes that the relative has a VeriTalk account and is found by email (assumption A1). Sharing no longer reveals whether an account exists (VRT-50): a share to an email without an account waits until someone registers with that email. Registration therefore has to confirm that the person owns the email before such a share is shown; otherwise anyone who registers with the relative's email would see the report. The second-wave interviews (VRT-35) and the prototype (VRT-28), which shows recipients by name and relation, must confirm the approach before sharing is implemented.
 3. **Short answers.** Taxonomy open point 4: a saved finding with the phrase "Yes" explains nothing. If the team adds a description of the question, `Finding` gets an optional field and the API a minor version.
 4. **Model runtime and language identification.** ONNX Runtime and the library for language identification are confirmed in the technology comparison (VRT-30).
 5. **Preliminary values.** The text limit, the minimum number of utterances, the token lifetimes and the latency target are confirmed in the verification plan (VRT-32).

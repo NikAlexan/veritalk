@@ -8,7 +8,9 @@ from app.db import make_engine
 from app.models import Base
 
 if context.config.config_file_name is not None:
-    fileConfig(context.config.config_file_name)
+    # Without disable_existing_loggers=False, running the migrations from the app's process (the
+    # tests do) would silence the app's loggers, such as the one that logs a failed analysis.
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 engine = make_engine()
 with engine.connect() as connection:

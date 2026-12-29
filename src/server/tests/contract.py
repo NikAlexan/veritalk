@@ -30,20 +30,6 @@ CONTRACT_URI = "urn:veritalk:openapi"
 # Routes that FastAPI adds by itself. They describe the API and are not part of the contract.
 SERVICE_PATHS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
-# Prototype endpoints that the server has before the v0 contract is implemented (VRT-48).
-# They keep reports without sign-in, without the /v0 prefix and with the fields of POST /analyze,
-# so their responses differ from /reports in api/openapi.yaml on purpose (see the Reports tag
-# there). They are not checked until POST /analyses and the v0 /reports replace them; then
-# remove this list. Only these methods at the root are skipped: /v0/reports and every other
-# /reports/... path are still checked.
-PROTOTYPE_ROUTES = {
-    ("post", "/reports"),
-    ("get", "/reports"),
-    ("delete", "/reports"),
-    ("get", "/reports/{reportId}"),
-    ("delete", "/reports/{reportId}"),
-}
-
 HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
 
@@ -100,14 +86,6 @@ def _template_pattern(template: str) -> re.Pattern:
     parts = re.split(r"(\{[^}/]+\})", template)
     regex = "".join("[^/]+" if part.startswith("{") else re.escape(part) for part in parts)
     return re.compile(regex)
-
-
-def is_prototype_route(method: str, path: str) -> bool:
-    """True for the prototype /reports endpoints of VRT-48, which the check skips for now."""
-    return any(
-        method.lower() == route_method and _template_pattern(template).fullmatch(path)
-        for route_method, template in PROTOTYPE_ROUTES
-    )
 
 
 def load_contract(text: str) -> Contract:
@@ -172,8 +150,6 @@ def check_response(
     contract = contract or default_contract()
     method = method.lower()
     name = f"{method.upper()} {path} -> {status}"
-    if is_prototype_route(method, path):
-        return
 
     operation = contract.find(method, path)
     if operation is None:
@@ -239,7 +215,7 @@ def check_routes(app_schema: dict, contract: Contract | None = None) -> list[str
         # position of each parameter matters, so a sample value stands in for all of them.
         sample = re.sub(r"\{[^}/]+\}", "x", path)
         for method in path_item:
-            if method not in HTTP_METHODS or is_prototype_route(method, path):
+            if method not in HTTP_METHODS:
                 continue
             if contract.find(method, sample) is None:
                 missing.append(f"{method.upper()} {path}")

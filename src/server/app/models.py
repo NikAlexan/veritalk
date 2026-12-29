@@ -1,12 +1,20 @@
-"""Database tables. There is no column for the text of a dialogue.
-
-Reports are not linked to users yet: the prototype /reports endpoints work without sign-in.
-"""
+"""Database tables. There is no column for the text of a dialogue."""
 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, false, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    false,
+    func,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -15,34 +23,64 @@ class Base(DeclarativeBase):
 
 
 class Report(Base):
-    """The result of one analysis that the user chose to save."""
+    """The result of one analysis, saved because the user gave storage consent (FR-15).
+
+    It keeps the level, the findings with their phrases and speaker marks, the languages, the
+    versions that produced it and the date. Not the dialogue, and not where the phrases were in it
+    (RD-2).
+    """
 
     __tablename__ = "reports"
+    __table_args__ = (
+        CheckConstraint("level IN ('none', 'low', 'moderate', 'high')", name="ck_reports_level"),
+        # The list of a user's reports is read newest first.
+        Index("ix_reports_user_created", "user_id", "created_at", "id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # The owner. Deleting the account deletes their reports (FR-17).
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     # One of: none, low, moderate, high.
-    risk_level: Mapped[str] = mapped_column(String(16))
+    level: Mapped[str] = mapped_column(String(16))
+    # ru, kk or both, in that order.
+    languages: Mapped[list[str]] = mapped_column(ARRAY(String(2)))
     # Which analyzer produced the report, so that results can be traced to a model version.
     model_version: Mapped[str] = mapped_column(String(64))
+    taxonomy_version: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    evidence: Mapped[list[EvidencePhrase]] = relationship(
-        back_populates="report", cascade="all, delete-orphan", order_by="EvidencePhrase.id"
+    findings: Mapped[list[ReportFinding]] = relationship(
+        back_populates="report", cascade="all, delete-orphan", order_by="ReportFinding.id"
     )
 
 
-class EvidencePhrase(Base):
-    """A short phrase from the dialogue that supports the risk level. Only phrases are kept."""
+class ReportFinding(Base):
+    """A risk indicator or a protective factor of a report, with its supporting phrase."""
 
-    __tablename__ = "evidence_phrases"
+    __tablename__ = "report_findings"
+    __table_args__ = (
+        CheckConstraint("kind IN ('risk', 'protective')", name="ck_report_findings_kind"),
+        CheckConstraint("speaker IN ('user', 'other')", name="ck_report_findings_speaker"),
+    )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
-    phrase: Mapped[str] = mapped_column(Text)
-    # Indicator from the taxonomy (VRT-26). Empty until the taxonomy and the model exist.
-    indicator: Mapped[str | None] = mapped_column(String(64))
+    # Grows in the order of the findings, so they are read back in that order.
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    report_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reports.id", ondelete="CASCADE"), index=True
+    )
+    # risk: a risk indicator. protective: a protective factor.
+    kind: Mapped[str] = mapped_column(String(16))
+    # Code from the taxonomy (docs/12-taxonomy.md).
+    type: Mapped[str] = mapped_column(String(32))
+    # Who said the phrase: user or other.
+    speaker: Mapped[str] = mapped_column(String(8))
+    # Only the phrase, at most 300 characters, never the rest of its utterance (RD-2).
+    phrase: Mapped[str] = mapped_column(String(300))
+    unclear: Mapped[bool] = mapped_column(Boolean)
+    # Only for past_attempt.
+    recent: Mapped[bool | None] = mapped_column(Boolean)
 
-    report: Mapped[Report] = relationship(back_populates="evidence")
+    report: Mapped[Report] = relationship(back_populates="findings")
 
 
 class User(Base):
@@ -78,3 +116,26 @@ class RefreshToken(Base):
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set on sign-out, and for every session when an exchanged token is used again.
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConsentChange(Base):
+    """One change of one consent: given or withdrawn, with the version of the consent text that the
+    user saw and the time (FR-2). Rows are only added, so the history of every change stays. The
+    current state of a consent is its newest row; without rows the consent is off.
+    """
+
+    __tablename__ = "consent_changes"
+    __table_args__ = (
+        CheckConstraint("scope IN ('analysis', 'storage')", name="ck_consent_changes_scope"),
+        Index("ix_consent_changes_user_scope", "user_id", "scope", "id"),
+    )
+
+    # Grows with every change, so the newest row of a consent is the one with the largest id even
+    # when two changes have the same time.
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # analysis: the server may analyse texts. storage: the server may save reports.
+    scope: Mapped[str] = mapped_column(String(16))
+    granted: Mapped[bool] = mapped_column(Boolean)
+    text_version: Mapped[str] = mapped_column(String(32))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

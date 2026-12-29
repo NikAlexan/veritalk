@@ -10,18 +10,27 @@ from fastapi.responses import JSONResponse
 
 PROBLEM_JSON = "application/problem+json"
 
-# The prefix of the v0 contract. The prototype endpoints (/analyze, /reports) have none.
+# The prefix of the v0 contract. The prototype endpoint POST /analyze has none.
 V0_PREFIX = "/v0"
 
 
 class ProblemError(Exception):
     """Raised in a v0 endpoint to answer with a Problem Details body."""
 
-    def __init__(self, status: int, code: str, title: str, headers: dict[str, str] | None = None):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        title: str,
+        headers: dict[str, str] | None = None,
+        **extra: object,
+    ):
         self.status = status
         self.code = code
         self.title = title
         self.headers = headers
+        # Further members of the body, such as `limit` for text_too_long.
+        self.extra = extra
 
 
 def problem_response(
@@ -38,7 +47,7 @@ def problem_response(
 
 
 async def problem_error(request: Request, exc: ProblemError) -> JSONResponse:
-    return problem_response(exc.status, exc.code, exc.title, exc.headers)
+    return problem_response(exc.status, exc.code, exc.title, exc.headers, **exc.extra)
 
 
 def validation_problem(exc: RequestValidationError) -> JSONResponse:
@@ -59,3 +68,6 @@ UNAUTHORIZED = ProblemError(
 def problem_doc(description: str) -> dict:
     """An entry for the `responses` of a route, so that /docs shows the Problem Details body."""
     return {"description": description, "content": {PROBLEM_JSON: {}}}
+
+
+NOT_FOUND = ProblemError(404, "not_found", "Not found")

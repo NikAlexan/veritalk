@@ -747,6 +747,8 @@ paths:
                 $ref: '#/components/schemas/SharedReportPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /shared-reports/{shareId}:
     parameters:

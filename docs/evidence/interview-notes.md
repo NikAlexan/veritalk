@@ -1,5 +1,7 @@
 # Raw Interview Notes
 
+> **Earlier scope.** These interviews were about fraud calls. Nobody was asked about suicide risk. See [02-relevance-evidence.md](../02-relevance-evidence.md), Section V, for what is still used.
+
 **Project:** VeriTalk
 **Methodology:** Semi-structured interviews conducted between Oct 18 and Oct 21, 2026.
 **Objective:** Understand current fraud defense mechanisms, pain points, and user expectations for an AI-based risk assessment tool.

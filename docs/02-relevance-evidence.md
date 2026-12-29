@@ -1,125 +1,121 @@
 # Evidence of Relevance
 
-**Project:** VeriTalk — Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence
-**Task:** VRT-3 User interviews / client discussions
-**Date:** Oct. 21, 2026
-**Status:** Draft for pre-defense 1
+**Project:** VeriTalk. Development of an Application for Assessing the Risk of Phone Conversations Using Artificial Intelligence
+**Task:** VRT-35 Relevance evidence and second-wave interview guide (replaces VRT-3)
+**Date:** Dec. 26, 2026
+**Status:** Draft. The previous version, about fraud calls, is kept under the tag [`prob-period-1`](https://github.com/NikAlexan/veritalk/blob/prob-period-1/docs/02-relevance-evidence.md).
 
 ## I. Overview
 
-To check that VeriTalk addresses real needs and to inform the requirements specification ([06-requirements.md](06-requirements.md)), the team held six semi-structured interviews with potential users between Oct. 18 and Oct. 21, 2026. Each conversation followed the guide in [evidence/00-interview-guide.md](evidence/00-interview-guide.md) (eight questions on the current process, tools, pain points and expectations). Raw notes are in [evidence/interview-notes.md](evidence/interview-notes.md).
+This document shows why VeriTalk is needed: how large the problem is in Kazakhstan, why relatives and friends need support, and what is still unknown. The argument rests on statistics and published research. The interviews of October 2026 were held for the earlier scope and are used only where the scope does not matter.
 
-This document separates three kinds of statements:
+**Labels**
 
-- **Verified:** said by participants in the interviews. The number of participants who said it is given as n/6.
-- **Assumption:** not confirmed by the interviews.
-- **External source:** taken from statistics, press or literature. It supports the context but is not an interview finding.
+- **Verified (source):** stated in a published source that is cited. The label means that the source says it, not that it holds for every person in Kazakhstan.
+- **Verified (October interviews):** said by participants. The number of participants is given as n/6.
+- **Assumption:** not confirmed by a source or an interview. The second wave or a test must check it.
 
-## II. Participants
+## II. Scale of the Problem in Kazakhstan
 
-| Code | Role | Date |
+| ID | Finding | Label |
 | --- | --- | --- |
-| S1 | University student | 2026-10-18 |
-| S2 | University student | 2026-10-19 |
-| S3 | University student | 2026-10-19 |
-| S4 | IT operator | 2026-10-20 |
-| S5 | University student | 2026-10-20 |
-| S6 | University student | 2026-10-21 |
+| E1 | 3,694 people died by suicide in 2023 and 3,408 in 2024; the rate fell from 18.6 to 17.2 per 100,000 [1] | Verified (source) |
+| E2 | From 2012 to 2024, 46,546 suicides were registered, 79.9% of them among men [2]. In 2023–2024 the age-standardised rate was 29.9 per 100,000 for men and 7.4 for women [2] | Verified (source) |
+| E3 | The rate has no steady downward trend: 14.9 in 2020, 18.7 in 2023, 17.0 in 2024 [2] | Verified (source) |
+| E4 | 8,376 suicide attempts were registered in 2023–2024 [1] | Verified (source) |
+| E5 | Among episodes in 2023–2024, the share that ended in death grew with age, from 26.4% at ages 15–24 to 67.7% at 75 and older [1] | Verified (source) |
+| E6 | In the first quarter of 2026, 711 suicides were registered, 15 more than a year earlier [3] | Verified (source) |
+| E7 | WHO estimates the age-standardised rate for 2023 at 18.2 per 100,000 in Kazakhstan and 10.3 in the world [4] | Verified (source) |
 
-Participants are referred to by codes. Names are not stored in the repository.
+**How to read the numbers**
 
-## III. Findings
+- E1 and E2 come from scientific papers based on official registration. They round and standardise differently, so the rates differ slightly (17.2 and 17.0 for 2024).
+- The paper [2] gives an age-standardised rate of 19.2 for 2023, and WHO estimates 18.2 (E7). The values are close but were calculated by different methods.
+- One quarter (E6) does not show a trend.
+- A news report gives 3,188 suicides for January–November 2024 and 2,925 for the same months of 2025 [5]. It calls this a fall of 24.4%, but the counts give 8.2%. This document uses only the counts.
 
-All findings below are **verified**. Strength varies: a finding stated by one participant is an observation, not a pattern.
+## III. Why Relatives and Friends Need Support
 
-| ID | Finding | Participants |
+| ID | Finding | Label |
 | --- | --- | --- |
-| F1 | Scam calls reach participants or their families regularly (S1: once or twice a month, his parents weekly); one participant nearly fell for one; S5 reports frequent spam calls | S1, S2, S3 (3/6); S5 spam only |
-| F2 | Number-based tools err in both directions: a spoofed local number passed the filter (S1); legitimate delivery drivers were blocked, so the app was removed (S2) | S1, S2 (2/6) |
-| F3 | Ignoring or silencing all unknown numbers causes missed legitimate calls (recruiters, couriers, job interviews) | S4, S5 (2/6) |
-| F4 | Under psychological pressure a participant could not quickly tell whether the caller was a real official (S3: stressed during exams, the caller knew his full name); S2 relies only on common sense, for example when an SMS code is requested | S3 (1/6); S2 as context |
-| F5 | Existing apps are avoided or removed because of permissions, battery drain, contact-book access or false positives | S2, S3, S4 (3/6) |
-| F6 | Participants welcome analysis of what is said during the call | S2, S5, S6 explicitly; S1, S4 by stated willingness to use it (5/6) |
-| F7 | Users want to see why: the triggering words or phrases, not only a label | S1, S4, S6 (3/6) |
-| F8 | Speakerphone analysis is acceptable, with conditions: a suspected scam, helping parents, a private setting (awkward in public) | S1, S2, S6 (3/6) |
-| F9 | Uploading a recording after the call is preferred as a way to avoid live microphone use | S4 (1/6) |
-| F10 | Speed matters: an analysis taking about 30 s would be too slow to help | S5 (1/6) |
-| F11 | Strong deletion and anonymity expectations: audio deleted immediately (S1), audio not linked to the user's phone number in any database (S5), a visible "audio deleted" confirmation after every session (S6). S3 cares less about privacy and more about a reliable warning | S1, S5, S6 (3/6); S3 contrary |
-| F12 | Scammers mix Kazakh and Russian (Russian with switches to Kazakh; a start in Kazakh to build trust, then Russian for banking terms) | S2, S6 (2/6) |
-| F13 | The warning must be very simple and conspicuous (a large red screen) | S3 (1/6) |
-| F14 | Parents are frequent targets and the participant helps them during calls | S1 (1/6) |
-| F15 | Processing should be strictly local on the phone, or audio deleted immediately | S1 (1/6) |
+| E8 | In a meta-analysis of 36 studies with 14,601 suicides, 44.5% of the people had communicated their intent (95% confidence interval 35.4 to 53.8). The studies differ strongly, and there is publication bias [6] | Verified (source) |
+| E9 | Relatives, friends and colleagues of 14 people who died by suicide said that signs were often indirect and hard to interpret, that they may have overlooked warnings, and that acting felt risky even when they knew that something was wrong [7] | Verified (source) |
+| E10 | Reviewed studies found no significant increase in suicidal thoughts after people were asked about them [8] | Verified (source) |
+| E11 | Communication of intent does not predict suicide accurately enough [6] | Verified (source) |
+| E12 | Adults in Kazakhstan meet the same difficulties as the participants in E9 | **Assumption.** The study was done in England and Wales, and the people who died were 18 to 34 years old |
+| E13 | A tool that shows phrases in a conversation helps a worried person decide to act | **Assumption.** No source or test confirms it |
 
-## IV. Assumptions
+E8 and E9 together give the main argument: signs are often present, and the people closest to them often cannot read them. E11 sets the limit: VeriTalk may point to signs and to help, but it must not predict. E10 supports the advice to ask directly, which the safe-response screen gives (SR-6).
 
-### A. Working assumptions of the proposal
+## IV. Gap in Tools and Data
 
-The proposal ([01-proposal.md](01-proposal.md), Section III.D) stated three assumptions. They are checked against the interviews below.
+| ID | Finding | Label |
+| --- | --- | --- |
+| E14 | The multilingual models of Zevallos et al. were evaluated in six languages; Russian and Kazakh were not among them [9] | Verified (source) |
+| E15 | In 2023 the authors of a Kazakhstan study reported that no database for this task existed in Kazakh [10] | Verified (source), as of 2023 |
+| E16 | None of the five tools reviewed by the team analyses a single dialogue in Russian or Kazakh submitted by an adult | Verified (source): [04-existing-systems.md](04-existing-systems.md). It covers five tools, not the whole market |
+| E17 | There is no published model for Kazakh or mixed Kazakh-Russian dialogues | **Assumption** until the literature review (VRT-34) checks it |
 
-| ID | Assumption | Result | Evidence |
+## V. Interviews of October 2026 (Earlier Scope)
+
+**These interviews are earlier-scope material.** Six people (five students and one IT operator) were asked about fraud calls. Nobody was asked about suicide risk. The findings below do not depend on the type of risk. The numbering is unchanged.
+
+| ID | Finding | Participants | Label |
 | --- | --- | --- | --- |
-| W1 | Users accept call analysis if audio is not retained | Partly supported | Acceptance depends on deletion being guaranteed and visible (F11: S1, S5, S6); S1 would prefer local processing (F15); S3 is indifferent |
-| W2 | A warning with specific evidence is more credible than an unexplained label | Supported, not contradicted | Three participants asked for the triggering words or phrases (F7); none preferred a bare label |
-| W3 | Users will place a call on speakerphone or upload a recording | Partly supported | Speakerphone is acceptable to 3/6 in private settings (F8); one participant prefers upload (F9); public use is awkward |
+| F5 | Apps are avoided or removed because of permissions, battery drain, contact-book access or false positives | S2, S3, S4 (3/6) | Verified (October interviews) |
+| F7 | Users want to see the words or phrases behind a result | S1, S4, S6 (3/6) | Verified (October interviews) |
+| F10 | An analysis of about 30 s is too slow. The reason given was a call in progress, so this matters less now | S5 (1/6) | Verified (October interviews) |
+| F11 | Users expect deletion and anonymity; S3 cares less about privacy | S1, S5, S6 (3/6) | Verified (October interviews) |
+| F12 | Kazakh and Russian are mixed in one conversation. The examples were calls from scammers | S2, S6 (2/6) | Verified (October interviews) |
+| F13 | An important message must be simple and conspicuous | S3 (1/6) | Verified (October interviews) |
+| F14 | A participant helps his parents during difficult calls | S1 (1/6) | Verified (October interviews) |
+| F15 | Processing should be local on the phone, or the data deleted immediately | S1 (1/6) | Verified (October interviews) |
 
-### B. Assumptions not tested by the interviews
+F1–F4, F6, F8 and F9 concern fraud, live analysis and recordings. They no longer support any claim of the project. All fifteen findings are in the [previous version](https://github.com/NikAlexan/veritalk/blob/prob-period-1/docs/02-relevance-evidence.md).
 
-| ID | Assumption | Why untested |
-| --- | --- | --- |
-| A1 | Relatives want to view reports shared by the user | Only F14 points to it indirectly |
-| A2 | Older adults would use speakerphone or upload | No older participant |
-| A3 | Server-side processing is acceptable to users | F15 contradicts it; the others did not address it |
-| A4 | A default warning threshold of 70 balances missed scams and false alarms | Needs evaluation data (VRT-10) |
+Whether F7 and F11 also hold for a conversation about suicide risk is an assumption (A2, A6 below).
 
-### C. Earlier team assumptions corrected by the interviews
+## VI. Assumptions for the Second Wave
 
-| Earlier assumption | Result |
-| --- | --- |
-| Users can easily spot a scammer on their own | Contradicted by S3 (F4: stress and personal data made him doubt); one participant is not enough to generalise |
-| Users will find speakerphone inconvenient | Not supported as stated: F8 (3/6 accept it with conditions) |
-| A standard privacy policy is enough to earn trust | Not supported: F11 (users want visible guarantees such as a deletion confirmation) |
+A1–A5 have the same numbers as in the [requirements](06-requirements.md).
 
-## V. External Sources
+| ID | Assumption | Label | Checked by |
+| --- | --- | --- | --- |
+| A1 | Relatives want to view reports shared by the user | Assumption | Guide, questions 11 and 12 |
+| A2 | Users are willing to submit the text of a private conversation if the full text is not stored | Assumption | Guide, questions 8 and 9 |
+| A3 | Processing on a project server is acceptable | Assumption; F15 points the other way | Guide, question 9 |
+| A4 | Users can obtain the conversation as text | Assumption | Guide, question 7; usability test |
+| A5 | Crisis contacts next to the result make users more likely to seek help | Assumption | Guide, question 10. An interview shows only what people say they would do |
+| A6 | Phrases make the result more credible than a level alone | Assumption; F7 supports it for fraud | Guide, question 6 |
+| E12 | Adults in Kazakhstan find signs hard to interpret and acting risky | Assumption | Guide, questions 1 to 4 |
 
-These sources give the context for the findings. They are not interview results.
-
-- **Scale of the problem.** Kazakhstan blocked about 85 million fraudulent phone calls in 2025 [1], and online fraud caused 11.2 billion tenge of damage in January–November 2025 [2]. This fits F1 but does not replace it: the interviews show the problem is felt by users.
-- **Limits of number-based protection.** Rotating numbers and SIM cards registered under false identities weaken number blocking [3]. F2 shows two such failures at the user level.
-- **Content-based detection.** Research shows that LLMs can detect scam intent from call content, including in real time [4], [5]. This supports F6 and F7, and the timeliness–recall trade-off reported in [5] relates to F10.
-- **Kazakh–Russian code-switching.** Kazakh speech resources are limited and everyday Kazakh speech mixes with Russian [6], [7]. F12 shows that scammers use the same mixing.
-
-## VI. Impact on Requirements
-
-Each finding is traced to requirements in [06-requirements.md](06-requirements.md), Section IX. The main decisions are:
-
-1. **Explanation of every assessment (F7, F4).** Reports show indicators with the supporting phrases and the warning gives a reason (FR-7, FR-10, FR-11).
-2. **Two analysis modes (F8, F9).** Speakerphone and recording upload are both kept (FR-4, FR-5).
-3. **Visible privacy guarantees (F11, F15).** Explicit consent, a deletion confirmation after every analysis, no stored audio, no contact or call-log access, and no caller numbers stored (FR-1, FR-3, FR-14, NFR-6, NFR-8, NFR-11).
-4. **Speed (F10).** A latency target for live updates (NFR-1, preliminary, to be confirmed in VRT-10).
-5. **Kazakh–Russian processing (F12).** Code-switched calls are supported and reported separately for each language (FR-13, MR-3).
-6. **Conspicuous warning (F13, F4).** High-contrast warning with a one-sentence reason, tested with users (FR-8, NFR-12).
-7. **Local processing (F15).** Not adopted, because Kazakh recognition and the models need server resources. This is compensated by the privacy guarantees above (decision D1 in the requirements).
+The guide is in [evidence/01-interview-guide-wave2.md](evidence/01-interview-guide-wave2.md).
 
 ## VII. Limitations
 
-- **Sample size and selection.** Six participants chosen by convenience. Findings are indicative and not statistically representative.
-- **Missing groups.** Five of six are university students and none is an older adult, although older adults and their relatives are a target group of the proposal. Assumption A2 is therefore untested.
-- **Single interviewer.** Notes were taken by hand without audio recording, so wording is paraphrased.
-- **Prototype not shown.** Participants reacted to the idea, not to the prototype ([../prototype/](../prototype/)). Usability is evaluated separately (NFR-12, NFR-13).
-- **Next step.** Add at least one conversation with an older adult or a person who helps one, and show the prototype to the participants.
+1. Registered numbers can miss cases. They do not show how many people had thoughts of suicide.
+2. The main study about relatives and friends (E9) is qualitative, from 2011 and from another country.
+3. No potential user has been interviewed about the current scope yet. **The need for VeriTalk among users in Kazakhstan is therefore supported by the literature but not confirmed directly.**
+4. The October participants were chosen by convenience, and none was an older adult.
 
 ## References
 
-[1] D. Pokidaev, "Kazakhstan blocked nearly 85 million fraudulent phone calls in 2025," *The Times of Central Asia*, Jan. 12, 2026. Accessed: Oct. 16, 2026. [Online]. Available: <https://timesca.com/kazakhstan-blocks-nearly-85-million-fraudulent-phone-calls-in-2025/>
+[1] G. Altynbekova, B. Iskakova, G. Sattarov, K. Altynbekov, A. Izdenov, and N. Yessimov, "Suicidal behavior in the Republic of Kazakhstan, 2023–2024: Trends in suicide deaths and attempts, regional and age-related differences, and factors associated with fatal outcomes," _Psychiatry International_, vol. 7, no. 3, art. 114, 2026, doi: 10.3390/psychiatryint7030114.
 
-[2] "«Рекордное количество». Сколько случаев мошенничества в сети зарегистрировали в Казахстане в 2025 году" ["A record number": How many cases of online fraud were registered in Kazakhstan in 2025], *Informburo.kz*, Dec. 31, 2025. Accessed: Oct. 16, 2026. [Online]. Available: <https://informburo.kz/novosti/rekordnoe-kolicestvo-skolko-slucaev-mosennicestva-v-seti-zaregistrirovali-v-kazaxstane-v-2025-godu> (in Russian)
+[2] A. Kossumov _et al._, "Suicide mortality in Kazakhstan from 2012 to 2024: Temporal trends, demographic inequalities, and regional variation," _Frontiers in Public Health_, vol. 14, art. 1972530, 2026, doi: 10.3389/fpubh.2026.1972530.
 
-[3] D. Pokidaev, "Kazakhstan to hold banks and mobile operators liable for online fraud losses," *The Times of Central Asia*, Jun. 24, 2025. Accessed: Oct. 16, 2026. [Online]. Available: <https://timesca.com/kazakhstan-to-hold-banks-and-mobile-operators-liable-for-online-fraud-losses/>
+[3] "Количество самоубийств в Казахстане выросло на 2,2%" [The number of suicides in Kazakhstan rose by 2.2%], _Ranking.kz_, Apr. 30, 2026. Accessed: Dec. 26, 2026. [Online]. Available: <https://ranking.kz/reviews/socium/kolichestvo-samoubiystv-v-kazahstane-vyroslo-na-2-2.html> (in Russian)
 
-[4] Z. Shen, K. Wang, Y. Zhang, G. Ngai, and E. Y. Fu, "Combating phone scams with LLM-based detection: Where do we stand?" 2024, *arXiv:2409.11643*.
+[4] World Health Organization, "Age-standardized suicide rates (per 100 000 population)," _Global Health Observatory_, indicator MH_12, data for 2023. Accessed by the team: Dec. 23, 2026 (VRT-24). [Online]. Available: <https://ghoapi.azureedge.net/api/MH_12>
 
-[5] Z. Shen, S. Yan, Y. Zhang, X. Luo, G. Ngai, and E. Y. Fu, "'It warned me just at the right moment': Exploring LLM-based real-time detection of phone scams," 2025, *arXiv:2502.03964*.
+[5] O. Ushakova, "Число суицидов в Казахстане сократилось на четверть" [The number of suicides in Kazakhstan fell by a quarter], _Inbusiness.kz_, Jan. 6, 2026. Accessed: Dec. 26, 2026. [Online]. Available: <https://inbusiness.kz/ru/news/chislo-suicidov-v-kazahstane-sokratilos-na-chetvert> (in Russian)
 
-[6] Y. Khassanov, S. Mussakhojayeva, A. Mirzakhmetov, A. Adiyev, M. Nurpeiissov, and H. A. Varol, "A crowdsourced open-source Kazakh speech corpus and initial speech recognition baseline," in *Proc. 16th Conf. Eur. Chapter Assoc. Comput. Linguistics (EACL)*, 2021, pp. 697–706, doi: 10.18653/v1/2021.eacl-main.58.
+[6] M. Pompili _et al._, "The communication of suicidal intentions: a meta-analysis," _Psychological Medicine_, vol. 46, no. 11, pp. 2239–2253, 2016, doi: 10.1017/S0033291716000696.
 
-[7] S. Mussakhojayeva, Y. Khassanov, and H. A. Varol, "KSC2: An industrial-scale open-source Kazakh speech corpus," in *Proc. Interspeech*, 2022, pp. 1367–1371, doi: 10.21437/Interspeech.2022-421.
+[7] C. Owens _et al._, "Recognising and responding to suicidal crisis within family and social networks: qualitative study," _BMJ_, vol. 343, d5801, 2011, doi: 10.1136/bmj.d5801.
+
+[8] T. Dazzi, R. Gribble, S. Wessely, and N. T. Fear, "Does asking about suicide and related behaviours induce suicidal ideation? What is the evidence?" _Psychological Medicine_, vol. 44, no. 16, pp. 3361–3363, 2014, doi: 10.1017/S0033291714001299.
+
+[9] R. J. Zevallos, A. M. Schoene, and J. E. Ortega, "The first multilingual model for the detection of suicide texts," in _Proc. 2nd Workshop on Scaling Up Multilingual & Multi-Cultural Evaluation (SumEval)_, 2025, pp. 1–11. [Online]. Available: <https://aclanthology.org/2025.sumeval-2.1/>
+
+[10] A. T. Bekishev, K. E. Nursakitov, S. Zh. Rakhmetullina, S. K. Kumargazhanova, and A. M. Urkumbaeva, "Creation of a dictionary of keywords for a classifier of texts containing dangerous content in the cyberspace of Kazakhstan," _Bulletin of D. Serikbayev EKTU_, no. 3, pp. 78–85, 2023, doi: 10.51885/1561-4212_2023_3_78 (in Russian).

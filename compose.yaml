@@ -22,6 +22,8 @@ services:
     build: src/server
     environment:
       DATABASE_URL: postgresql+psycopg://veritalk:${POSTGRES_PASSWORD}@db:5432/veritalk
+      # Signs the access tokens of /v0/auth. Anyone who has it can sign in as any user.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env, see .env.example}
     # All interfaces, so that a phone on the same Wi-Fi can reach the server (see src/mobile).
     ports:
       - "8000:8000"

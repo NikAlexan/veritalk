@@ -10,6 +10,7 @@ const light = {
   onAccent: '#FFFFFF',
   success: '#1E7A46',
   error: '#B3261E',
+  highlight: '#FFE08A',
 };
 
 const dark: typeof light = {
@@ -22,6 +23,7 @@ const dark: typeof light = {
   onAccent: '#0B1D31',
   success: '#7FD3A2',
   error: '#FFB4AB',
+  highlight: '#66510F',
 };
 
 export function useColors() {

@@ -1,5 +1,7 @@
 # Interview Guide
 
+> **Earlier scope.** This guide is about fraud calls. The guide for the current scope is [01-interview-guide-wave2.md](01-interview-guide-wave2.md).
+
 **Project:** VeriTalk
 **Format:** Semi-structured interviews, Oct. 18–21, 2026. Notes are in [interview-notes.md](interview-notes.md).
 **Objective:** Understand current fraud defense mechanisms, pain points, and user expectations for an AI-based risk assessment tool.

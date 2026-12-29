@@ -10,7 +10,9 @@ export function Screen({ children }: { children: ReactNode }) {
     <SafeAreaView
       edges={['bottom', 'left', 'right']}
       style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
     </SafeAreaView>
   );
 }

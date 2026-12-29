@@ -1,24 +1,27 @@
 @startuml
-' VRT-8: System context diagram (C4 level 1)
+' VRT-29: System context diagram (C4 level 1), text-only suicide-risk scope
 ' Scope: the VeriTalk software system. Technologies are intentionally omitted (see 04-container).
 !include <C4/C4_Context>
 
-title [System Context] VeriTalk — call fraud risk assessment
+title [System Context] VeriTalk: signs of suicide risk in the text of a dialogue
 
-Person(user, "Phone user", "Receives calls in Russian or Kazakh; wants to know whether a call is a fraud attempt")
-Person(family, "Family member", "Helps a vulnerable relative assess suspicious calls")
-Person_Ext(caller, "Caller", "Other party of the call, possibly a fraudster. Does not use VeriTalk")
+Person(user, "User", "Adult in Kazakhstan who is worried about a relative or friend; submits the text of a conversation in Russian, Kazakh or both")
+Person(relative, "Relative", "Views a report that the user chose to share")
+Person_Ext(other, "Person in the conversation", "The other party of the dialogue. Their words are analysed, but they never use VeriTalk and are not monitored")
 
-System(veritalk, "VeriTalk", "Assesses the fraud risk of a phone conversation from what is said and explains the result: risk score, fraud indicators and the phrases that support them")
+System(veritalk, "VeriTalk", "Finds signs of suicide risk in the text of a dialogue, shows the level with the supporting phrases and guides the user to crisis help. Not a diagnosis")
 
-System_Ext(dialer, "Phone dialer", "Pre-installed phone app on the user's Android device; records calls")
+System_Ext(source, "Messaging or notes app", "App on the user's Android phone that holds the text of the conversation")
+System_Ext(dialler, "Phone dialler", "Pre-installed phone app")
+System_Ext(crisis, "Crisis and emergency services", "112, 103, 111 and confirmed support lines")
 
-Rel(caller, user, "Talks to during a phone call")
-Rel(user, veritalk, "Submits a call recording or a live speakerphone call for analysis; manages consent and reports")
-Rel(veritalk, user, "Shows the risk report and warns during a live call")
-Rel(dialer, veritalk, "Supplies call recordings shared by the user")
-Rel(user, family, "Shares a risk report with")
-Rel(family, veritalk, "Views shared risk reports in")
+Rel(other, user, "Talks or writes to")
+Rel(user, veritalk, "Submits the text of a dialogue, reads reports, manages consent, shares and deletes reports")
+Rel(veritalk, user, "Shows the level, findings and crisis contacts")
+Rel(source, veritalk, "Passes text that the user shares")
+Rel(relative, veritalk, "Views shared reports and crisis contacts in")
+Rel(veritalk, dialler, "Opens with a crisis number filled in")
+Rel(user, crisis, "Calls, starting the call in the dialler")
 
 SHOW_LEGEND()
 @enduml

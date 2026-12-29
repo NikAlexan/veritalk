@@ -61,7 +61,7 @@ The scope changed after pre-defense 1: the project now covers suicide risk in di
 
 - **Server** ([src/server](src/server/README.md)): FastAPI with `GET /health`, `POST /analyze` and prototype `/reports` endpoints that save, list and delete reports in PostgreSQL, migrations for reports, Docker Compose for local development. `POST /analyze` uses a stub analyzer that finds nothing until the keyword baseline (VRT-43) replaces it.
 - **Mobile client** ([src/mobile](src/mobile/README.md)): Expo app with navigation between the 11 screens. The text input screen sends the dialogue to `POST /analyze` and opens the report, or at the level *high* the safe-response screen first. The other screens are placeholders.
-- **CI:** GitHub Actions runs the server tests and lint, builds the server image and runs the mobile typecheck and tests on every pull request.
+- **CI:** GitHub Actions runs the server tests and lint, builds the server image and runs the mobile typecheck and tests on every pull request. On main and on version tags it also publishes the server image to GitHub Container Registry as `ghcr.io/nikalexan/veritalk-server`.
 - **Prototype:** rebuilt for the new scope and published with GitHub Pages.
 - **Documents:** the proposal, literature review, technology comparison, architecture with diagrams and the OpenAPI draft, risk register, safety rules and risk taxonomy describe the new scope. The documents listed under "Being updated" below still describe the earlier scope.
 

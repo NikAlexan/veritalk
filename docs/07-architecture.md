@@ -94,7 +94,7 @@ The app talks to the server only over HTTPS/JSON with TLS 1.2 or newer (NFR-5). 
 | Component | Technology | Responsibility | Use cases |
 | --- | --- | --- | --- |
 | REST API | FastAPI routers, Pydantic | Implements [api/openapi.yaml](../api/openapi.yaml); returns errors as Problem Details [7] with a stable `code`; never logs request bodies | all |
-| Auth and consent | JWT, Argon2, SQLAlchemy | Registration by email and password (NFR-11), access and refresh tokens, 401 for missing, malformed or expired tokens (NFR-9); stores every consent change with the text version and time (FR-2); rejects analysis without consent (FR-1) | UC-1, all signed-in use cases |
+| Auth and consent | JWT, Argon2, SQLAlchemy | Registration by email and password (NFR-11), email confirmation with a one-time code that the user requests, access and refresh tokens, 401 for missing, malformed or expired tokens (NFR-9); stores every consent change with the text version and time (FR-2); rejects analysis without consent (FR-1) | UC-1, all signed-in use cases |
 | Analysis service | Python | Checks the length and the speaker marks (FR-26, FR-27), identifies the languages and rejects others (FR-13), runs the model and the rules, and discards the text when the response is sent (NFR-7) | UC-9 |
 | Indicator model | XLM-RoBERTa, ONNX Runtime | Finds the nine risk indicators and three protective factors of the taxonomy with their phrase spans, using the speaker marks and the surrounding utterances. Loaded at start with its version | UC-9 |
 | Level rules | Python, taxonomy v1 | Applies [12-taxonomy.md](12-taxonomy.md), Section V, top to bottom; protective factors never lower the level. Covered by unit tests for every rule (MR-6) | UC-9, UC-10 |
@@ -124,7 +124,9 @@ The server implements only part of the contract so far: `GET /health` and the pr
 | Phrase positions | Only in the response of `POST /analyses`; a saved or shared report has phrases without positions | FR-12, RD-2 |
 | Numeric values | No score, probability or confidence in any response | FR-9, RD-4 |
 | Share preview | `GET /reports/{reportId}/share-preview` returns the same schema as the relative's view | FR-19, SR-14 |
-| Relative | Identified by the email of their VeriTalk account; the server sends no email or notification | FR-19, FR-37, SR-10, A1 |
+| Relative | Identified by the email of their VeriTalk account; the server sends no email or notification to the relative | FR-19, FR-37, SR-10, A1 |
+| Sharing with an email | `POST /reports/{reportId}/shares` answers 201 with the same body whether or not an account has the email, and the owner's view of a share shows only the email that was entered. The share is stored by the email and appears only for an account that has confirmed this email, also one registered later. 409 `already_shared` and 422 `cannot_share_with_self` depend only on the owner's own shares and email (VRT-50) | FR-19, FR-21 |
+| Email confirmation | A new account has `email_verified: false`. The user taps "confirm email", `POST /auth/email-verification` sends a six-digit code to the account's own email, valid for 15 min *(P)*, and `POST /auth/email-verification/confirm` checks it; five wrong codes *(P)* end it. Registration sends nothing. This is the only email the server sends; its text is neutral (SR-15). See open point 7 for SR-10 | FR-19, FR-21, SR-10, SR-15 |
 | Closed access | 403 `access_closed` for the relative; deleted report: 404 | FR-17, FR-19 |
 | Crisis contacts | `GET /crisis-contacts` without a token, with `ETag` and 304 | FR-33, FR-34 |
 | Health | `GET /health` returns `{"status": "ok"}`, as the mobile spike expects | VRT-39 |
@@ -135,14 +137,15 @@ The central entity is the **report**. No table has a field for the dialogue or f
 
 | Entity | Main fields |
 | --- | --- |
-| User | id, email (unique), password_hash (Argon2), display_name (optional), created_at |
+| User | id, email (unique), email_verified_at (null until confirmed), password_hash (Argon2), display_name (optional), created_at |
+| Email verification code | user_id, code_hash, expires_at, failed_attempts, used_at. One open code per user; a new request replaces it |
 | Refresh token | id, user_id, token_hash, expires_at, revoked_at |
 | Consent change | user_id, scope (`analysis` / `storage`), granted, text_version, changed_at. The latest row per scope is the current state; all rows are kept as the record required by FR-2 |
 | Report | id, user_id, level (`none` / `low` / `moderate` / `high`), languages (`ru`, `kk`), model_version, taxonomy_version, created_at |
 | Finding | report_id, kind (`risk_indicator` / `protective_factor`), type (code from the taxonomy), speaker (`user` / `other`), phrase (at most 300 characters), unclear, recent (only for `past_attempt`) |
-| Share | id, report_id, recipient_user_id, created_at, revoked_at |
+| Share | id, report_id, recipient_email (compared without regard to letter case), created_at, revoked_at |
 
-Deleting a report deletes its findings and shares. Deleting an account deletes the user, the refresh tokens, the consent changes, the reports and the shares in both directions (FR-17). A closed share keeps `revoked_at`, so that the relative gets 403 rather than 404 (FR-19).
+Deleting a report deletes its findings and shares. Deleting an account deletes the user, the refresh tokens, the email verification code, the consent changes, the reports, the shares of these reports and the shares addressed to the account's email (FR-17). A closed share keeps `revoked_at`, so that the relative gets 403 rather than 404 (FR-19).
 
 The length limit on `phrase` keeps a saved report from turning into a copy of the dialogue (RD-2). `model_version` and `taxonomy_version` make every report traceable to what produced it (MR-5), which the verification plan relies on.
 
@@ -169,7 +172,7 @@ The length limit on `phrase` keeps a saved report from turning into a copy of th
 
 The server runs as one container image with the model loaded into memory at start, on a single-node Kubernetes cluster (k3s); CPU inference is the default and a GPU is added only if NFR-20 requires it. PostgreSQL runs on the same node with a persistent volume. GitHub Actions builds the image, runs the tests and the contract check against [api/openapi.yaml](../api/openapi.yaml), and deploys. Developers run the same image locally with Docker Compose. All traffic between the app and the server uses TLS 1.2 or newer (NFR-5).
 
-No dialogue text or report leaves the project's servers: there is no third-party analytics, crash reporting or model service (NFR-10). Access logs contain the method, path, status and duration only.
+No dialogue text or report leaves the project's servers: there is no third-party analytics, crash reporting or model service (NFR-10). The confirmation code email carries only the user's email address and the code; the mail provider is chosen with open point 7. Access logs contain the method, path, status and duration only.
 
 ## XI. Consistency Check
 
@@ -186,18 +189,19 @@ No dialogue text or report leaves the project's servers: there is no third-party
 | No numeric risk value is shown | ✔ no score or confidence in any schema of the API |
 | The levels, indicator codes and protective factor codes match the taxonomy | ✔ the enums `Level`, `RiskIndicatorType` and `ProtectiveFactorType` equal [12-taxonomy.md](12-taxonomy.md), Sections III–V |
 | Crisis contacts are reachable without the server | ✔ built-in copy in the mobile app; the endpoint only updates it |
-| No component contacts anyone by itself | ✔ only the mobile app opens the dialler, after a tap |
+| No component contacts anyone by itself | ✔ only the mobile app opens the dialler, after a tap; the server sends a confirmation code only to the user's own email, after a tap (open point 7) |
 | The API covers sign-in, consent, analysis, reports, deletion, sharing and crisis contacts | ✔ objective O4; tags of [api/openapi.yaml](../api/openapi.yaml) |
 | Technologies match the stack | ✔ React Native and Expo (VRT-39), Python 3.14, FastAPI, XLM-RoBERTa, PostgreSQL 18. VRT-30 updates the comparison |
 
 ## XII. Open Points
 
 1. **Merge order.** This document refers to the requirements (VRT-27), the safety rules (VRT-25), the taxonomy (VRT-26) and the data plan (VRT-31), which are not merged to `main` yet. Until VRT-27 is merged, the use case diagram on `main` shows the earlier scope.
-2. **Relative's account.** The API assumes that the relative has a VeriTalk account and is found by email (assumption A1). Searching by email reveals whether an account exists. The second-wave interviews (VRT-35) and the prototype (VRT-28), which shows recipients by name and relation, must confirm the approach before sharing is implemented.
+2. **Relative's account.** The API assumes that the relative has a VeriTalk account and is found by email (assumption A1). Sharing no longer reveals whether an account exists (VRT-50): a share to an email without an account waits until someone registers with that email. A share is shown only after the account confirms the email with a code, so that a person who registers with the relative's email cannot see the report. The second-wave interviews (VRT-35) and the prototype (VRT-28), which shows recipients by name and relation, must confirm the approach before sharing is implemented.
 3. **Short answers.** Taxonomy open point 4: a saved finding with the phrase "Yes" explains nothing. If the team adds a description of the question, `Finding` gets an optional field and the API a minor version.
 4. **Model runtime and language identification.** ONNX Runtime and the library for language identification are confirmed in the technology comparison (VRT-30).
 5. **Preliminary values.** The text limit, the minimum number of utterances, the token lifetimes and the latency target are confirmed in the verification plan (VRT-32).
 6. **Optional live analysis.** Analysis while the user is typing (proposal, Section VIII) is not part of v0. If it is added, it uses the same endpoint with a rate limit, not a new channel.
+7. **Confirmation email and SR-10 (decision for the team).** SR-10 says that the application never contacts anyone by itself, and Section VII so far said that the server sends no email. The confirmation code is an email from the server. The contract treats it as allowed under SR-10, because it goes only to the user's own address and only after the user's tap, which is what the check of SR-10 asks for ("every contact action follows a tap"). It is still a new outgoing channel and needs a mail provider, which is a third party that sees the user's email address. Before sharing is implemented, the team confirms this reading of SR-10 and chooses the provider, then adds it to the context and container diagrams. If the team rejects it, the share response stays the same and shares stay hidden until another way to prove ownership of the email exists.
 
 ## References
 

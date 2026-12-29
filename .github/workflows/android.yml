@@ -5,22 +5,23 @@
 # template. No Expo account and no secrets are needed. The APK is for testing only: the debug key
 # is public, so it must not be published to an app store.
 #
-# Every run uploads the APK as a workflow artifact. On a version tag such as v0.1.0 it is also
-# attached to the GitHub Release for that tag, which is created if it does not exist yet.
+# Native code is built only for arm64-v8a and armeabi-v7a, the ABIs of real Android phones. The x86
+# and x86_64 builds are left out because they are needed only for emulators and doubled the build
+# time. The Gradle property is passed on the command line because `expo prebuild` writes a new
+# gradle.properties with all four ABIs on every run.
+#
+# The build is slow, so it runs only when a tag is pushed, whatever the tag's name. It does not run
+# on pushes to branches, on pull requests or by hand.
+#
+# Every run uploads the APK as a workflow artifact and attaches it to the GitHub Release for the
+# tag, which is created if it does not exist yet.
 name: Android APK
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
-  # Pull requests build the APK only when they touch the mobile app or this workflow.
-  pull_request:
-    paths:
-      - "src/mobile/**"
-      - ".github/workflows/android.yml"
-  workflow_dispatch:
+    tags: ["**"]
 
-# A newer push to the same branch or pull request cancels the build that is still running.
+# A newer run on the same tag cancels the build that is still running.
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -49,16 +50,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
-      - run: ./gradlew assembleRelease --no-daemon
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
         working-directory: src/mobile/android
-      # The file name says which build it is: the tag on a version tag, the short commit sha otherwise.
+      # Fails the run if the APK has native code for any other ABI, and prints the APK's size.
+      - name: Check the APK's ABIs
+        working-directory: src/mobile/android/app/build/outputs/apk/release
+        run: |
+          abis=$(unzip -Z1 app-release.apk 'lib/*' | cut -d/ -f2 | sort -u | tr '\n' ' ')
+          echo "ABIs: $abis"
+          ls -l app-release.apk
+          [ "$abis" = "arm64-v8a armeabi-v7a " ]
+      # The file name is the tag's name, with any slash replaced by a hyphen.
       - name: Name the APK
         id: apk
         env:
-          VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.sha }}
+          TAG: ${{ github.ref_name }}
         run: |
-          name="veritalk-${VERSION:0:7}.apk"
-          if [[ "$VERSION" == v* ]]; then name="veritalk-${VERSION}.apk"; fi
+          name="veritalk-${TAG//\//-}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$name"
           echo "path=src/mobile/$name" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -70,7 +78,7 @@ jobs:
   # A separate job, so that only this step gets permission to write to the repository's releases.
   release:
     name: Attach the APK to the release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/')
     needs: apk
     runs-on: ubuntu-latest
     permissions:

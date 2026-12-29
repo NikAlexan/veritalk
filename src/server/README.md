@@ -174,6 +174,8 @@ TEST_DATABASE_URL=postgresql+psycopg://veritalk:PASSWORD@localhost:5432/veritalk
 
 CI (`.github/workflows/ci.yml`) runs all of these, including the database tests against PostgreSQL 18, on every pull request.
 
+The server Docker image is built and published to GitHub Container Registry by a separate workflow, `.github/workflows/server-image.yml`. It runs only when started by hand on the Actions tab and on version tags such as `v0.1.0`.
+
 ## Database
 
 The tables are defined in `app/models.py` and created by the migrations in `migrations/versions`. After you change a model, write a migration:

@@ -7,7 +7,7 @@ FastAPI server that the mobile app calls. It stores reports in PostgreSQL 18 and
 From the repository root:
 
 ```bash
-cp .env.example .env        # then set POSTGRES_PASSWORD in .env
+cp .env.example .env        # then set POSTGRES_PASSWORD and JWT_SECRET in .env
 docker compose up --build
 ```
 
@@ -19,6 +19,12 @@ Compose starts PostgreSQL, applies the database migrations and starts the API on
 | --- | --- |
 | `GET /health` | Answers `{"status": "ok"}` when the server runs |
 | `POST /analyze` | Takes `{"text": "..."}` and answers with the risk level and the evidence phrases |
+| `POST /v0/auth/register` | Creates an account from an email and a password, and signs the user in |
+| `POST /v0/auth/sign-in` | Signs in with the email and the password |
+| `POST /v0/auth/refresh` | Exchanges the refresh token for new tokens |
+| `POST /v0/auth/sign-out` | Revokes the refresh token of this session |
+| `GET /v0/me` | The signed-in user |
+| `DELETE /v0/me` | Deletes the account and its sessions |
 | `POST /reports` | Saves the answer of `POST /analyze` and answers 201 with the saved report |
 | `GET /reports` | Lists the saved reports, newest first, without their phrases |
 | `GET /reports/{id}` | Opens one saved report |
@@ -55,6 +61,29 @@ curl -X POST http://localhost:8000/reports -H "Content-Type: application/json" -
 
 `GET /reports` answers `{"items": [...], "next_cursor": ...}`. Each item has `id`, `risk_level`, `model_version` and `created_at`. It takes `limit` (1 to 100, 20 by default) and `cursor`, the `next_cursor` of the previous page; `next_cursor` is `null` on the last page. A delete answers 204. A report that does not exist gets 404 with `{"type": "about:blank", "title": "Not found", "status": 404, "code": "not_found"}` (`application/problem+json`).
 
+## Sign-in
+
+The `/v0` endpoints follow the contract in `api/openapi.yaml` and answer errors in the Problem Details format with a stable `code`.
+
+- Registration and sign-in answer with an access token (a JWT that lives 15 minutes), a refresh token (lives 30 days) and the user. Other requests send the access token as `Authorization: Bearer <token>`.
+- `POST /v0/auth/refresh` gives new tokens and the old refresh token stops working. If an exchanged refresh token is used again, every session of that user is closed, because the token may have been copied.
+- Passwords are stored only as Argon2id hashes, and the database keeps only SHA-256 hashes of refresh tokens.
+- Emails are kept in lower case, so one address is one account in any letter case.
+- Every account has `email_verified: false` for now. Email confirmation waits for the SR-10 decision in docs/07.
+- `POST /v0/auth/register` and `/sign-in` have no limit on attempts yet, although the contract lists 429.
+
+The server reads the signing key from `JWT_SECRET`, at least 32 random characters (`openssl rand -hex 32`). Without it the `/v0` endpoints answer 500. A new key signs everyone out.
+
+An endpoint that needs a signed-in user takes `CurrentUser` from `app/auth.py`:
+
+```python
+from app.auth import CurrentUser
+
+
+@router.get("/v0/something")
+def something(user: CurrentUser): ...
+```
+
 ## Run without Docker
 
 You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
@@ -62,7 +91,7 @@ You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
 ```bash
 cd src/server
 uv sync
-uv run fastapi dev app/main.py --host 0.0.0.0 --port 8000
+JWT_SECRET=$(openssl rand -hex 32) DATABASE_URL=postgresql+psycopg://... uv run fastapi dev app/main.py --host 0.0.0.0 --port 8000
 ```
 
 `--host 0.0.0.0` lets a phone on the same Wi-Fi reach the server.
@@ -109,6 +138,9 @@ A status code, media type or body that the contract does not describe fails the 
 | --- | --- |
 | `app/main.py` | Creates the FastAPI application |
 | `app/routes/` | One file per group of endpoints |
+| `app/auth.py` | `CurrentUser`, the dependency for endpoints that need a signed-in user |
+| `app/security.py` | Password hashing and tokens |
+| `app/problems.py` | Errors of the `/v0` endpoints in the Problem Details format |
 | `app/analysis.py` | Analyzer interface and the stub analyzer |
 | `app/models.py` | Database tables |
 | `app/db.py` | Database engine and session, shared with the migrations |

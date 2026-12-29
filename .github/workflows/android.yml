@@ -5,22 +5,19 @@
 # template. No Expo account and no secrets are needed. The APK is for testing only: the debug key
 # is public, so it must not be published to an app store.
 #
-# Every run uploads the APK as a workflow artifact. On a version tag such as v0.1.0 it is also
-# attached to the GitHub Release for that tag, which is created if it does not exist yet.
+# The build is slow, so it does not run on pushes or pull requests. It runs only when started by
+# hand (Actions > Android APK > Run workflow, on any branch) and on version tags such as v0.1.0.
+#
+# Every run uploads the APK as a workflow artifact. On a version tag it is also attached to the
+# GitHub Release for that tag, which is created if it does not exist yet.
 name: Android APK
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  # Pull requests build the APK only when they touch the mobile app or this workflow.
-  pull_request:
-    paths:
-      - "src/mobile/**"
-      - ".github/workflows/android.yml"
   workflow_dispatch:
 
-# A newer push to the same branch or pull request cancels the build that is still running.
+# A newer run on the same branch or tag cancels the build that is still running.
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true

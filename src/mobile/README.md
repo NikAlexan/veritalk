@@ -16,7 +16,7 @@ Scan the QR code with Expo Go.
 
 ## Test APK from CI
 
-The [Android APK](../../.github/workflows/android.yml) workflow builds an APK on every push to main and on pull requests that change the app. Open the run on the Actions tab and download `veritalk-android-apk` under Artifacts. For a version tag such as `v0.1.0` the APK is also attached to the GitHub Release.
+The [Android APK](../../.github/workflows/android.yml) workflow does not run on pushes or pull requests, because the build is slow. To get an APK, open the Actions tab, pick Android APK, press Run workflow and choose the branch. When the run finishes, download `veritalk-android-apk` under Artifacts. The workflow also runs on a version tag such as `v0.1.0`, and then the APK is attached to the GitHub Release.
 
 The APK is signed with the public debug key, so it is for testing only. It runs without the Expo dev server, so the app cannot take the server address from it. The address has to be set in `EXPO_PUBLIC_API_URL` when the APK is built and must use HTTPS. The workflow does not set it yet, so the APK shows that the server cannot be reached.
 

@@ -1,23 +1,11 @@
 /// <reference types="node" />
 
 import assert from 'node:assert/strict';
-import { createServer, type RequestListener } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 
 import { resolveBaseUrl } from '../src/api/base-url.ts';
 import { checkHealth } from '../src/api/health.ts';
-
-async function withServer(listener: RequestListener, run: (url: string) => Promise<void>) {
-  const server = createServer(listener);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  try {
-    await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-  } finally {
-    server.closeAllConnections();
-    server.close();
-  }
-}
+import { withServer } from './helpers.mts';
 
 test('a healthy server is ok', async () => {
   await withServer(

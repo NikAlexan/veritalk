@@ -1,146 +1,211 @@
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 
-import { createReport, isTooShort } from '@/analysis/report';
-import { useReport } from '@/analysis/report-context';
-import { analyzeText, type AnalyzeResult } from '@/api/analyze';
-import { API_URL } from '@/api/config';
+import { pickChatFile } from '@/analysis/chat-file';
+import {
+  lengthOf,
+  MAX_LENGTH,
+  MAX_LINES,
+  MIN_LINES,
+  parseDialogue,
+  takeLast,
+  toText,
+  type Line,
+} from '@/analysis/dialogue';
+import { useDraft } from '@/analysis/draft-context';
+import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { CallButtons } from '@/components/call-buttons';
-import { LinkButton } from '@/components/link-button';
+import { ContactsRow } from '@/components/contacts-row';
+import { EmptyState } from '@/components/empty-state';
+import { FailedAnalysis } from '@/components/failed-analysis';
+import {
+  ClipboardTextIcon,
+  FileArrowUpIcon,
+  LockSimpleIcon,
+  XIcon,
+  type Icon,
+} from '@/components/icons';
 import { Notice } from '@/components/notice';
+import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
-import { ANALYSIS_FAILED } from '@/content/safety';
+import { plural } from '@/content/format';
+import { useSession } from '@/session/session-context';
 import { useColors } from '@/theme/colors';
+import { font } from '@/theme/fonts';
+import { radius, space, TOUCH_TARGET } from '@/theme/layout';
 
-const PROBLEMS: Record<Exclude<AnalyzeResult['state'], 'ok'> | 'too-short' | 'no-address', string> =
-  {
-    'too-short': 'Текст слишком короткий: нужны хотя бы две реплики, каждая с новой строки.',
-    'no-address': 'Адрес сервера не задан.',
-    unreachable: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
-    rejected: 'Сервер не принял текст. Возможно, он слишком длинный: можно отправить до 20 000 знаков.',
-    failed: 'На сервере произошла ошибка. Попробуйте позже.',
-  };
+const FILE_PROBLEMS = {
+  'too-big': 'Файл слишком большой.',
+  failed: 'Не удалось прочитать файл. Нужен текстовый файл (.txt).',
+};
+
+const messages = (count: number) => plural(count, 'реплика', 'реплики', 'реплик');
 
 export default function TextInputScreen() {
   const colors = useColors();
   const router = useRouter();
-  const { setReport } = useReport();
-  const [text, setText] = useState('');
-  const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
-  const [analysing, setAnalysing] = useState(false);
-  const request = useRef<AbortController | null>(null);
+  const { consents } = useSession();
+  const { text, setText } = useDraft();
+  const [focused, setFocused] = useState(false);
+  const [tooShort, setTooShort] = useState(false);
+  /** What happened to a file or to a text that was too long. */
+  const [message, setMessage] = useState<string | null>(null);
 
-  // Leaving the screen cancels the analysis, so that its result does not open over another screen.
-  useEffect(() => () => request.current?.abort(), []);
+  const lines = parseDialogue(text);
+  const length = lengthOf(lines);
+  const tooLong = length > MAX_LENGTH || lines.length > MAX_LINES;
+  const empty = text.trim() === '';
 
-  async function analyse() {
+  function change(next: string) {
+    setText(next);
+    setTooShort(false);
+    setMessage(null);
+  }
+
+  function keepLast(all: Line[]) {
+    const kept = takeLast(all);
+    change(toText(kept));
+    if (kept.length < all.length) {
+      setMessage(`Оставлены последние ${messages(kept.length)} из ${all.length}.`);
+    }
+  }
+
+  // The app reads the clipboard only here, after a tap (SR-11).
+  async function paste() {
+    const pasted = await Clipboard.getStringAsync();
+    if (pasted !== '') change(empty ? pasted : `${text}\n${pasted}`);
+  }
+
+  async function importFile() {
+    const file = await pickChatFile();
+    if (file.state === 'cancelled') return;
+    if (file.state !== 'ok') return setMessage(FILE_PROBLEMS[file.state]);
+    const chat = parseDialogue(file.text);
+    if (chat.length === 0) return setMessage('В файле нет реплик.');
+    keepLast(chat);
+  }
+
+  function next() {
     Keyboard.dismiss();
-    setReport(null);
-    if (isTooShort(text)) return setProblem('too-short');
-    if (API_URL === null) return setProblem('no-address');
-
-    setProblem(null);
-    setAnalysing(true);
-    const controller = new AbortController();
-    request.current = controller;
-    const result = await analyzeText(API_URL, text, { signal: controller.signal });
-    if (controller.signal.aborted) return;
-
-    setAnalysing(false);
-    if (result.state !== 'ok') return setProblem(result.state);
-    setReport(createReport(text, result.analysis));
-    // At the high level help comes before the report (SR-5).
-    router.push(result.analysis.level === 'high' ? '/safe-response' : '/report');
+    if (lines.length < MIN_LINES) return setTooShort(true);
+    router.push('/speakers');
   }
 
-  function cancel() {
-    request.current?.abort();
-    setAnalysing(false);
-  }
-
-  if (analysing) {
+  if (!consents.analysis) {
     return (
       <Screen>
-        <ActivityIndicator size="large" color={colors.accent} style={styles.spinner} />
-        <Text accessibilityLiveRegion="polite" style={[styles.text, { color: colors.text }]}>
-          Ищем признаки в тексте…
-        </Text>
-        <Text style={[styles.text, { color: colors.text }]}>
-          Если человеку угрожает опасность, не ждите результата и позвоните 112.
-        </Text>
-        <CallButtons />
-        <Button label="Отменить" onPress={cancel} />
+        <EmptyState icon={LockSimpleIcon} title="Анализ выключен" text="Нужно ваше согласие.">
+          <Button label="Открыть согласие" onPress={() => router.push('/consent')} />
+        </EmptyState>
+        <ContactsRow />
       </Screen>
     );
   }
 
   return (
-    <Screen>
+    <Screen footer={<Button label="Далее" disabled={empty || tooLong} onPress={next} />}>
       <Notice />
-      {problem !== null && (
-        <View
-          accessibilityRole="alert"
-          accessibilityLiveRegion="assertive"
-          style={[styles.problem, { backgroundColor: colors.card, borderColor: colors.error }]}>
-          <Text style={[styles.text, styles.bold, { color: colors.text }]}>{ANALYSIS_FAILED}</Text>
-          <Text style={[styles.text, { color: colors.text }]}>{PROBLEMS[problem]}</Text>
-          <CallButtons />
-          <LinkButton href="/crisis-contacts" label="Кризисные контакты" />
-        </View>
-      )}
-      <Text style={[styles.text, styles.bold, { color: colors.text }]}>
-        Вставьте или введите текст
-      </Text>
-      <TextInput
-        accessibilityLabel="Текст разговора"
-        multiline
-        value={text}
-        onChangeText={setText}
-        placeholder={'Я: Как ты?\nИмя: …'}
-        placeholderTextColor={colors.textSecondary}
+      {tooShort && <FailedAnalysis code="text_too_short" />}
+      <View
         style={[
-          styles.input,
-          { backgroundColor: colors.card, borderColor: colors.border, color: colors.text },
-        ]}
-      />
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        Каждая реплика с новой строки. Полный текст не хранится.
-      </Text>
-      <Button label="Проверить" primary disabled={text.trim() === ''} onPress={analyse} />
+          styles.field,
+          {
+            backgroundColor: colors.card,
+            borderColor: focused ? colors.text : colors.controlBorder,
+          },
+        ]}>
+        <View style={[styles.tools, { borderBottomColor: colors.border }]}>
+          <Tool icon={ClipboardTextIcon} label="Вставить" onPress={paste} />
+          <Tool icon={FileArrowUpIcon} label="Файл" onPress={importFile} />
+          {text !== '' && <Tool icon={XIcon} label="Очистить" onPress={() => change('')} />}
+        </View>
+        <TextInput
+          accessibilityLabel="Текст разговора"
+          multiline
+          value={text}
+          onChangeText={change}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={'Я: Как ты?\nИмя: …'}
+          placeholderTextColor={colors.textSecondary}
+          cursorColor={colors.text}
+          selectionColor={colors.marker}
+          style={[styles.input, { color: colors.text }]}
+        />
+      </View>
+      <View style={styles.counts}>
+        <AppText variant="small" color="textSecondary">
+          {empty ? 'Каждая реплика с новой строки' : messages(lines.length)}
+        </AppText>
+        <AppText variant="small" color={tooLong ? 'onDangerSoft' : 'textSecondary'}>
+          {length.toLocaleString('ru')} / {MAX_LENGTH.toLocaleString('ru')}
+        </AppText>
+      </View>
+      {message !== null && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
+      {tooLong && (
+        <>
+          <AppText accessibilityLiveRegion="polite">
+            Можно отправить до {MAX_LENGTH.toLocaleString('ru')} знаков и до {messages(MAX_LINES)}.
+          </AppText>
+          <Button
+            kind="secondary"
+            label="Оставить последние реплики"
+            onPress={() => keepLast(lines)}
+          />
+        </>
+      )}
+      {empty && (
+        <AppText variant="small" color="textSecondary">
+          Из WhatsApp: откройте чат, «Ещё», «Экспорт чата», «Без файлов». Сохраните файл и выберите
+          его здесь.
+        </AppText>
+      )}
     </Screen>
   );
 }
 
+function Tool({ icon: IconView, label, onPress }: { icon: Icon; label: string; onPress: () => void }) {
+  const colors = useColors();
+  return (
+    <PressableScale onPress={onPress} style={styles.tool}>
+      <IconView size={20} color={colors.text} />
+      <AppText variant="smallStrong">{label}</AppText>
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
-  spinner: {
-    marginVertical: 24,
-  },
-  text: {
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  bold: {
-    fontWeight: '600',
-  },
-  hint: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  problem: {
-    padding: 16,
-    gap: 12,
-    borderRadius: 12,
-    borderWidth: 1,
+  field: {
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
   },
   input: {
-    height: 200,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
+    height: 240,
+    padding: space.lg,
+    fontFamily: font.regular,
     fontSize: 16,
     lineHeight: 24,
     textAlignVertical: 'top',
+  },
+  tools: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: space.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tool: {
+    minHeight: TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space.sm,
+  },
+  counts: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space.md,
+    marginTop: -space.sm,
   },
 });

@@ -1,0 +1,22 @@
+// Each icon is imported from its own file. The index of the package pulls in all 1,500 icons.
+export { ArrowClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowClockwise';
+export { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
+export { ChatCircleTextIcon } from 'phosphor-react-native/src/icons/ChatCircleText';
+export { ClipboardTextIcon } from 'phosphor-react-native/src/icons/ClipboardText';
+export { ClockCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ClockCounterClockwise';
+export { FileArrowUpIcon } from 'phosphor-react-native/src/icons/FileArrowUp';
+export { FileTextIcon } from 'phosphor-react-native/src/icons/FileText';
+export { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
+export { HouseIcon } from 'phosphor-react-native/src/icons/House';
+export { InfoIcon } from 'phosphor-react-native/src/icons/Info';
+export { LifebuoyIcon } from 'phosphor-react-native/src/icons/Lifebuoy';
+export { LockSimpleIcon } from 'phosphor-react-native/src/icons/LockSimple';
+export { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
+export { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork';
+export { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
+export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
+export { UserIcon } from 'phosphor-react-native/src/icons/User';
+export { UsersIcon } from 'phosphor-react-native/src/icons/Users';
+export { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
+export { XIcon } from 'phosphor-react-native/src/icons/X';
+export type { Icon } from 'phosphor-react-native';

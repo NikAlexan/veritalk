@@ -53,6 +53,21 @@ curl -X POST http://localhost:8000/analyze -H "Content-Type: application/json" -
 
 For now `POST /analyze` uses a stub that finds nothing (`app/analysis.py`). The keyword baseline (VRT-43) replaces it by implementing the same `Analyzer` interface.
 
+### Keyword baseline
+
+`app/keyword_baseline.py` (VRT-43) implements the `Analyzer` interface with the phrase lists in `app/keyword_lists.py` and the level rules of `docs/12-taxonomy.md`, Section V. To switch it on, change `get_analyzer` in `app/analysis.py`:
+
+```python
+def get_analyzer() -> Analyzer:
+    from app.keyword_baseline import KeywordAnalyzer  # imported here to avoid a circular import
+
+    return KeywordAnalyzer()
+```
+
+`test_stub_analyzer_finds_nothing` then has to expect `keywords-1` instead of `stub-0`.
+
+The baseline finds only the phrases on its lists, so *none* means that no listed phrase was found. It does not understand context. `find(text)` also returns the type of each phrase and the protective factors, which the evaluation needs (MR-1). Phrases from the test set must never be added to the lists.
+
 ### Analyses and reports
 
 `POST /v0/analyses` needs a signed-in user with analysis consent and takes the utterances of the dialogue, each with the speaker mark that the user confirmed:
@@ -190,6 +205,7 @@ A status code, media type or body that the contract does not describe fails the 
 | `app/security.py` | Password hashing and tokens |
 | `app/problems.py` | Errors of the `/v0` endpoints in the Problem Details format |
 | `app/analysis.py` | Analyzer interface and the stub analyzer |
+| `app/keyword_baseline.py`, `app/keyword_lists.py` | Keyword baseline and its phrases |
 | `app/models.py` | Database tables |
 | `app/db.py` | Database engine and session, shared with the migrations |
 | `app/config.py` | Settings from environment variables |

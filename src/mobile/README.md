@@ -1,6 +1,8 @@
 # VeriTalk mobile app
 
-React Native app built with Expo and TypeScript. The home screen shows whether the server is reachable. The text input screen sends a dialogue to the server and opens the result: the report, or at the level *high* the safe-response screen first. The other screens are placeholders.
+React Native app built with Expo and TypeScript. The user signs in and answers the consent questions. After that the app has four tabs: home, history, help and settings.
+
+To check a dialogue, the user types it, pastes it or chooses a text file, for example a chat exported from WhatsApp. On the next screen they confirm who said each message. The result is the report, or at the level *high* the safe-response screen first.
 
 ## Run on an Android phone
 
@@ -32,9 +34,17 @@ The app calls `GET /health` and expects status 200 with this body:
 { "status": "ok" }
 ```
 
-To analyse a text, the app calls `POST /analyze` with `{"text": "..."}`. The answer is described in the [server README](../server/README.md#api). The app needs at least two lines of dialogue. If the server cannot be reached, fails or sends an answer the app does not understand, the app shows an error with the emergency numbers and no level.
+Everything else goes through the `/v0` endpoints of the [contract](../../api/openapi.yaml): accounts, consents, analyses, reports and shares. A server without them cannot be used with this app. If an analysis fails, the app shows an error with the emergency numbers and no level.
 
-The result is kept in memory until the app closes. It contains the level and the lines with the supporting phrases, not the full text.
+What is kept where:
+
+| Data | Place |
+| --- | --- |
+| Refresh token, email, name and consents | Secure storage of the phone (`expo-secure-store`) |
+| Dialogue and the messages around the phrases | Memory of the app, until the next analysis, sign-out or closing the app |
+| Reports, only if the user agreed to save them | Server. They hold the level and the phrases, not whole messages |
+
+A saved report is shared by email after a preview, and the access can be closed. The relative sees it only if the server has marked their email as confirmed. Any report can also be sent as a text message through the system share window. That cannot be taken back.
 
 Expo Go allows plain HTTP during development. A release build needs HTTPS.
 
@@ -52,8 +62,10 @@ npx expo-doctor
 | --- | --- |
 | `src/app` | Screens. Each file is a route (Expo Router) |
 | `src/components` | Shared interface components |
-| `src/api` | Server address and requests |
-| `src/analysis` | The report built from the server's answer |
-| `src/content` | Texts fixed by the [safety rules](../../docs/11-safety.md) |
-| `src/theme` | Colours for the light and dark themes |
+| `src/api` | Server address, requests, checks of the answers and hooks that load data |
+| `src/analysis` | Splitting a text into messages, speaker marks, file import and the current dialogue |
+| `src/session` | The signed-in user and their consents |
+| `src/content` | Texts fixed by the [safety rules](../../docs/11-safety.md), error messages, dates and the shared message |
+| `src/theme` | Colours for the light and dark themes, fonts, spacing |
+| `assets` | App icon and splash screen |
 | `tests` | Tests that run in Node.js |

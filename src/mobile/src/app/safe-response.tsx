@@ -1,48 +1,71 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { CallButtons } from '@/components/call-buttons';
-import { LinkButton } from '@/components/link-button';
-import { Screen } from '@/components/screen';
+import { Card } from '@/components/card';
+import { ContactsRow } from '@/components/contacts-row';
+import { Screen, Section } from '@/components/screen';
+import { afterHelp } from '@/content/navigation';
 import { FIRST_STEPS, HIGH_RISK_HEADING, OWN_SITUATION } from '@/content/safety';
 import { useColors } from '@/theme/colors';
+import { radius, space } from '@/theme/layout';
 
 export default function SafeResponseScreen() {
   const colors = useColors();
+  const router = useRouter();
+  const { id, shareId } = useLocalSearchParams<{ id?: string; shareId?: string }>();
   return (
-    <Screen>
-      <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
-        {HIGH_RISK_HEADING}
-      </Text>
-      <CallButtons />
-      <Text style={[styles.text, { color: colors.text }]}>{OWN_SITUATION}</Text>
-      <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
-        Что делать
-      </Text>
-      {FIRST_STEPS.map((step, index) => (
-        <View key={step.title}>
-          <Text style={[styles.text, styles.bold, { color: colors.text }]}>
-            {index + 1}. {step.title}
-          </Text>
-          <Text style={[styles.text, { color: colors.text }]}>{step.text}</Text>
-        </View>
-      ))}
-      <LinkButton href="/crisis-contacts" label="Кризисные контакты" />
-      <LinkButton href="/report" label="Показать отчёт" />
+    <Screen
+      footer={
+        <Button
+          kind="secondary"
+          label="Показать отчёт"
+          onPress={() =>
+            router.push(afterHelp({ ...(id && { id }), ...(shareId && { shareId }) }))
+          }
+        />
+      }>
+      <AppText variant="heading">{HIGH_RISK_HEADING}</AppText>
+      <CallButtons support />
+      <Card>
+        <AppText>{OWN_SITUATION}</AppText>
+      </Card>
+      <Section title="Что делать">
+        {FIRST_STEPS.map((step, index) => (
+          <View key={step.title} style={styles.step}>
+            <View style={[styles.number, { backgroundColor: colors.primary }]}>
+              <AppText variant="smallStrong" color="onPrimary">
+                {index + 1}
+              </AppText>
+            </View>
+            <View style={styles.stepText}>
+              <AppText variant="bodyStrong">{step.title}</AppText>
+              <AppText>{step.text}</AppText>
+            </View>
+          </View>
+        ))}
+      </Section>
+      <ContactsRow />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '700',
+  step: {
+    flexDirection: 'row',
+    gap: space.md,
   },
-  text: {
-    fontSize: 16,
-    lineHeight: 24,
+  number: {
+    minWidth: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.full,
   },
-  bold: {
-    fontWeight: '600',
+  stepText: {
+    flex: 1,
+    paddingTop: 2,
   },
 });
